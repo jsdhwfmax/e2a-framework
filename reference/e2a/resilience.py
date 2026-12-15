@@ -28,6 +28,36 @@ _BRIDGE = {'loop': None}
 _BRIDGE_LOCK = threading.Lock()
 
 
+def _bridge_loop():
+    with _BRIDGE_LOCK:
+        if _BRIDGE['loop'] is None:
+            loop = asyncio.new_event_loop()
+            threading.Thread(target=loop.run_forever, daemon=True,
+                             name='e2a-llm-bridge').start()
+            _BRIDGE['loop'] = loop
+        return _BRIDGE['loop']
+
+
+def _on_bridge():
+    try:
+        return asyncio.get_running_loop() is _BRIDGE['loop']
+    except RuntimeError:
+        return False
+
+
+async def _await_bridge(coro, timeout):
+    """Keep loop-bound resources on the bridge, including across cancellation."""
+    loop = _bridge_loop()
+    if asyncio.get_running_loop() is loop:
+        return await asyncio.wait_for(coro, timeout)
+    future = asyncio.run_coroutine_threadsafe(coro, loop)
+    try:
+        return await asyncio.wait_for(asyncio.wrap_future(future), timeout)
+    finally:
+        if not future.done():
+            future.cancel()
+
+
 def run_sync(coro, timeout: Optional[float] = None):
     """Public bridge (v1.1.2): run a coroutine, for example a tool's execute(), from
     synchronous code such as an agent hook, on the shared background loop that the
@@ -42,13 +72,12 @@ def _run_on_bridge_loop(coro, timeout: Optional[float] = None):
     thread is interrupted) the coroutine is cancelled, so its permits and
     quota are released by the coroutine's own cleanup — a parent deadline
     or cancellation is never left orphaned on the bridge loop."""
-    with _BRIDGE_LOCK:
-        if _BRIDGE['loop'] is None:
-            loop = asyncio.new_event_loop()
-            threading.Thread(target=loop.run_forever, daemon=True,
-                             name='e2a-llm-bridge').start()
-            _BRIDGE['loop'] = loop
-    fut = asyncio.run_coroutine_threadsafe(coro, _BRIDGE['loop'])
+    loop = _bridge_loop()
+    if _on_bridge():
+        if inspect.iscoroutine(coro):
+            coro.close()
+        raise RuntimeError('run_sync cannot block the bridge loop. Use await instead.')
+    fut = asyncio.run_coroutine_threadsafe(coro, loop)
     try:
         return fut.result(timeout)
     except concurrent.futures.TimeoutError:
