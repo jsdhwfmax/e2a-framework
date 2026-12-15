@@ -14,3 +14,11 @@ from .secrets import SecretManagerCredentialProvider
 
 __all__ = ['FirestoreBackend', 'FirestoreIdempotencyStore', 'FirestoreTransactionalStore', 'FirestoreLease',
            'FirestoreCheckpointStore', 'PubSubBroker', 'PubSubPushDelivery', 'SecretManagerCredentialProvider', 'FirestoreOutboxStore']
+
+
+def __getattr__(name):
+    # Existing GCP ports also support core versions predating conversations.
+    if name == 'FirestoreConversationStore':
+        from .conversation import FirestoreConversationStore
+        return FirestoreConversationStore
+    raise AttributeError(name)

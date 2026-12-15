@@ -39,4 +39,4 @@ from .conversation import (Conversation, ConversationConflict, ConversationMessa
 from .provenance import ArgumentSource, SourceKind, operation_digest, verify_approval
 from .routing import IntentRouter, RouteBinding, RouteDecision
 
-__version__ = "1.12.0"
+__version__ = "1.13.0"
