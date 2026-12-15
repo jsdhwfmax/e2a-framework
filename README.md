@@ -16,12 +16,12 @@ It focuses on the boundary where probabilistic reasoning meets deterministic ent
 
 ## Install
 
-**Install the R3-compatible tag, `v1.12.0`.** The [compatibility table](#compatibility) below lists what each tag added, and every older tag stays installable if a project needs to stay on it.
+**Install the current tag, `v1.13.0`.** The [compatibility table](#compatibility) below lists what each tag added, and every older tag stays installable if a project needs to stay on it.
 
 
-    pip install "e2a-framework @ git+https://github.com/subhamviky/e2a-framework.git@v1.12.0"
+    pip install "e2a-framework @ git+https://github.com/subhamviky/e2a-framework.git@v1.13.0"
 
-Poetry: `e2a-framework = { git = "https://github.com/subhamviky/e2a-framework.git", tag = "v1.12.0" }`.
+Poetry: `e2a-framework = { git = "https://github.com/subhamviky/e2a-framework.git", tag = "v1.13.0" }`.
 The framework is the `e2a` package (`from e2a import BaseAgent, BaseWorkflow, Steps, Step`); the release
 gate is `from e2a.release import ProjectReleaseGate`; the `e2a_base` module re-exports the same names. Since v1.3 hooks use the v1.2 signature (`state, ctx, …`).
 
@@ -49,7 +49,7 @@ registry: a service's CI builds it from the tag (`mvn -f java/pom.xml install -D
 
 | e2a-framework | a2c-framework | capability-oriented-dsa |
 |---|---|---|
-| `v1.13.0` candidate ([Firestore conversations](adapters/README.md#firestore-conversation-history)) | No new generator required | No DSA change |
+| `v1.13.0` ([Firestore conversations](adapters/README.md#firestore-conversation-history)) | No new generator required | No DSA change |
 | `v1.12.0` (Python conversation, routing and adaptive budget contracts) | No new generator required | No DSA change |
 | `v1.11.0` (Cloud Run IAM as the identity at ingress and between services: `gcp_cloud_run`, `identity_subject_roles`, preset `google_id_token`, outbound `gcp_id_token`; ran live on Google Cloud on 25 November 2026, see the changelog) | `v1.6.x` (a generated project pins its own E2A tag) | `v0.3.x` |
 | `v1.10.0` (Pub/Sub push delivery for the consumer: `PubSubPushDelivery`; ran live on Google Cloud) | `v1.6.x` | `v0.3.x` |

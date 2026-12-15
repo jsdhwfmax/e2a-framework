@@ -1,12 +1,12 @@
 # R1 • Python adaptive contracts
 
-This candidate adds opt-in contracts to E2A. The fixed agent and workflow paths remain the defaults. No model loop, conversation endpoint, durable backend or provider transport is enabled. The core wheel has no new runtime dependency.
+V1.12.0 introduced opt-in contracts to E2A. The fixed agent and workflow paths remain the defaults. E2A v1.13.0 adds optional Firestore history in the adapters distribution. Applications select their own endpoints and provider transports. The core wheel has no new runtime dependency.
 
 ## Compatibility and rollout
 
 | Component | Baseline | Candidate and gate |
 |---|---|---|
-| Python core | 1.11.0 | 1.12.0 candidate, Python 3.11+, verified locally on 3.12. Keep released pins until review and tagging. |
+| Python core | 1.11.0 | v1.12.0 introduced these contracts. v1.13.0 supplies the Firestore adapter. Use the compatible released set for each consumer. |
 | e2a-adapters | 1.11.0, core >=1.7,<2 | No adapter API change. Run the emulator suites before relying on backend parity. |
 | Managed providers | Requires the core and adapter Git sources at v1.11.0 | An install with the local 1.12.0 core conflicts. Align explicit source pins and verify the combined extras in a separate compatibility release before upgrading these consumers. |
 | Assistant, audit, reconciliation, O2C | E2A v1.11.0 | Test code compatibility separately from installation. Change consumer manifests and regenerate locks only after a compatible tagged set exists. |
