@@ -59,9 +59,9 @@ an operation. A registered workflow validates the operation and owns execution.
 See the [adaptive compatibility guide](docs/adaptive-compatibility.md) for
 released pins, scope and lifecycle requirements.
 
-## Compatibility
+### Compatibility
 
-[Unreleased R1 contracts and migration guide](docs/adaptive-compatibility.md) covers opt-in async access, routing, versioned history, approval evidence and turn limits.
+[Adaptive contracts and migration guide](docs/adaptive-compatibility.md) covers opt-in async access, routing, versioned history, approval evidence and turn limits.
 
 | e2a-framework | a2c-framework | capability-oriented-dsa |
 |---|---|---|
