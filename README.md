@@ -43,7 +43,23 @@ vendor-neutral (`tests/test_neutrality.py`).
 `e2a-core`, `e2a-cqrs`, `e2a-spring-jpa`, `e2a-test`, at this tag's version. There is no package
 registry: a service's CI builds it from the tag (`mvn -f java/pom.xml install -DskipTests`).
 
-### Compatibility
+### Choosing an execution path
+
+| Path | Use it for |
+|---|---|
+| Deterministic execution | Known operations, validation and calculations. Invoke the registered capability directly when its inputs are already resolved. |
+| Adaptive execution | Open questions and contextual follow-ups that need bounded, authorized evidence reads. The optional orchestration package uses standard LangChain agents and the existing E2A model and tool contracts. |
+| Explicit workflow execution | Defined stages with material operations, approvals, idempotency, recovery and independent outcome verification. Use E2A `BaseWorkflow` with `Steps` and `Route`. |
+
+LangChain agents use LangGraph internally. E2A `BaseWorkflow` has no LangGraph
+dependency. Consider a custom graph only when a concrete workload outgrows the
+standard agent loop and existing workflow contracts. Adaptive output can propose
+an operation. A registered workflow validates the operation and owns execution.
+
+See the [adaptive compatibility guide](docs/adaptive-compatibility.md) for
+released pins, scope and lifecycle requirements.
+
+## Compatibility
 
 [Unreleased R1 contracts and migration guide](docs/adaptive-compatibility.md) covers opt-in async access, routing, versioned history, approval evidence and turn limits.
 
