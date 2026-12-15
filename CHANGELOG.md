@@ -2,7 +2,12 @@
 
 All notable changes to the E2A framework documents and reference code.
 
-## Unreleased • Python core 1.12.0 candidate
+## Unreleased • Python core and adapters 1.13.0 candidate
+
+- Add optional versioned Firestore conversation history with participant checks, fixed retention and atomic chunk writes.
+- Align adapter runtime and package versions. Existing GCP ports keep their prior core compatibility.
+
+## Python core 1.12.0
 
 - Add async access on the shared bridge, scoped reads and a guard against blocking the bridge from itself.
 - Add optional route bindings, conversation port and in-memory adapter, operation evidence and per-turn reservations.

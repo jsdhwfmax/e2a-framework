@@ -158,3 +158,52 @@ pip install -e ".[aws,gcp,azure,test]" && pytest -q -rs tests
 | Cosmos DB | `docker run -p 8081:8081 mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator:vnext-preview` | `COSMOS_EMULATOR_ENDPOINT=http://127.0.0.1:8081` |
 
 CI starts all three emulators.
+
+## Firestore conversation history
+
+Use the GCP extra and the matching E2A 1.13 release candidate. The other GCP ports
+load independently. The application supplies the Firestore client, trusted identity
+and participant list. Resolve the subject and tenant at verified ingress. Generate a
+fresh conversation ID on the server and never recycle it for another conversation.
+
+```python
+from e2a.conversation import ConversationMessage
+from e2a_adapters.gcp import FirestoreConversationStore
+
+store = FirestoreConversationStore(client, collection="e2a_conversations",
+                                   retention_seconds=1800, redact=lambda text: "")
+store.create(identity, conversation_id, participants={identity.subject})
+history = store.compare_and_append(identity, conversation_id, 0,
+                                   ConversationMessage(turn_id, ""))
+```
+
+The example discards text. Use only opaque IDs for evidence and workflow references.
+The redactor applies to text only. Treat document keys and participant hashes as
+pseudonymous. The application must enforce access to the underlying evidence again
+on every turn. Workflow references are historical observations.
+
+- The header key hashes the tenant and conversation ID. The header stores a hashed
+  participant allowlist (up to 32, including the owner), an expiry, a generation
+  and a version. Each immutable message occupies a separate generation-scoped
+  document. The limits are 128 messages per conversation, 64 evidence references
+  per message and 16 KiB per encoded payload. Start a fresh conversation at capacity.
+- An append checks membership and expected version, then commits the new chunk
+  and header update together with the Firestore update-time precondition. Competing
+  writes raise `ConversationConflict`. Reads fetch all chunks by key in one bounded
+  batch, reconstruct order and fail closed on missing chunks. Only the owner may
+  delete, with the current version. Deletion removes the header and chunks atomically.
+- Enable a Firestore TTL policy on the collection group's `ttl` timestamp for physical
+  cleanup. Expiry is fixed at creation and enforced at access even if cleanup is
+  delayed. Keep application clocks synchronized. No queries or composite indexes
+  are required. Exempt payload, ACL and TTL fields from single-field indexing where
+  appropriate. Restrict the server identity to required document reads, creates,
+  updates and deletes. No TTL administration belongs in the runtime identity.
+- Firestore commits do not include workflow dispatch. Persist a stable turn ID
+  before dispatch, retain the workflow's business idempotency key, and reconcile
+  ambiguous results against the authorized history and authoritative workflow
+  store before retrying. A duplicate ID is a conflict. Never replay a financial
+  effect based on an absent message. Keep this collection during rollback.
+
+Run `python -m pytest -q adapters/tests/test_firestore.py` from the repository root
+with `FIRESTORE_EMULATOR_HOST` pointing to the local emulator. No live cloud account
+is required. This package adds no deployment or infrastructure changes.

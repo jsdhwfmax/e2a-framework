@@ -16,4 +16,4 @@ No AI vendor SDK is imported here (tests/test_boundary.py).
 """
 from . import config_keys  # noqa: F401  (registers the cloud keys)
 
-__version__ = '1.8.0'
+__version__ = '1.13.0'
