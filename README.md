@@ -45,6 +45,8 @@ registry: a service's CI builds it from the tag (`mvn -f java/pom.xml install -D
 
 ### Compatibility
 
+[Unreleased R1 contracts and migration guide](docs/adaptive-compatibility.md) covers opt-in async access, routing, versioned history, approval evidence and turn limits.
+
 | e2a-framework | a2c-framework | capability-oriented-dsa |
 |---|---|---|
 | `v1.11.0` (Cloud Run IAM as the identity at ingress and between services: `gcp_cloud_run`, `identity_subject_roles`, preset `google_id_token`, outbound `gcp_id_token`; ran live on Google Cloud on 25 November 2026, see the changelog) | `v1.6.x` (a generated project pins its own E2A tag) | `v0.3.x` |
@@ -622,7 +624,7 @@ Each project started as a discovery spike and was later rebuilt by consuming the
 |---|---|---|
 | [Financial Settlement Platform](https://github.com/subhamviky/financial-settlement-platform) | Saga, idempotency, double entry and messaging across three Java services (Spring Boot, Kafka, Redis, PostgreSQL) | One Java 21 service on the **Deterministic CQRS profile** (ledger, saga with compensation, transactional outbox, versioned event contract, ledger adjustments) and a Python **E2A agent** that audits outcomes with policy retrieval · Azure Terraform |
 | [Payment Reconciliation Engine](https://github.com/subhamviky/payment-reconciliation-engine) | Serverless idempotency, asynchronous processing and DLQ on AWS, with agent routing planned | Matching on governed **DSA** operations, one DynamoDB transaction per match, an **E2A agent** that proposes and rules that decide, write-offs posted to the settlement ledger · AWS Terraform applied to a moto server in CI |
-| [Order-to-Cash Agentic AI](https://github.com/subhamviky/order-to-cash-agentic-ai) | A multi-agent design (LangGraph, Bedrock, OpenSearch) with policy-as-code | Five **E2A agents** in one `BaseWorkflow`, governed tools with typed outcomes against the two other projects, hybrid RAG, MCP, human approval, an **AI-DLC release gate** · GCP Terraform · the `landscape-demo` that runs all three together |
+| [Order-to-Cash Agentic AI](https://github.com/subhamviky/order-to-cash-agentic-ai) | A multi-agent design using Steps and Route with policy-as-code | Five **E2A agents** in one `BaseWorkflow`, governed tools with typed outcomes against the two other projects, hybrid RAG, MCP, human approval, an **AI-DLC release gate** · GCP Terraform · the `landscape-demo` that runs all three together |
 | [Enterprise Finance GenAI Assistant](https://github.com/subhamviky/enterprise-finance-genai-assistant) | No spike: built on the frameworks from the start | Scaffolded by `aidlc-build`, then a governed assistant over the other three: intent by rules, tools with typed outcomes, per-tenant policy, human approval that survives a restart, a release gate; deployed with the three services to a real Google Cloud project and evaluated with live models |
 
 The first three were scaffolded by the AI-DLC pipeline (P0 + G2C + A2C) from one request file per service; the untouched scaffolds are kept on their `aidlc/*` branches.

@@ -1,6 +1,6 @@
 # Multimodal & Multi-Agent Orchestration
 
-How E2A resolves a request to one of four peer agents — RAG-grounded, MCP tool call, API tool call, or LLM-only (including speech, document, and image input) — with a fallback agent covering everything else, and how that's wired into a LangGraph `StateGraph`.
+How E2A resolves a request to one of four peer agents — RAG-grounded, MCP tool call, API tool call, or LLM-only (including speech, document, and image input) — with a fallback agent covering everything else, and how that's wired into an E2A `Route`.
 
 ## The four peers, plus fallback
 
@@ -73,38 +73,17 @@ Because `LLMOnlyAgent.run()` has the same public shape as `BaseAgent.run()`, a c
 
 The abstract class is scaffold; the reference implementation and the orchestrator that wires it together are usage-level, downstream of the scaffold — same relationship `RefundAgent`/`OrderOpsAgent` already have to `e2a_base.py`.
 
-## The LangGraph orchestrator
+## E2A dispatch
 
-`_build_workflow()` constructs the `StateGraph` that `_validate_workflow()` checks for `required_nodes` before `execute()` ever calls `_get_agent()` — one node per peer agent, plus the fallback node, wired with the same routing rule `_get_agent()` applies at runtime, so the two can't drift apart:
-
-```python
-def _build_workflow(self, config=None, **kwargs):
-    graph = StateGraph(OrchestratorState)
-    graph.add_node("classify_intent", self._classify_intent_node)
-    graph.add_node("rag_agent", self._agent_node("RAG_GROUNDED"))
-    graph.add_node("mcp_tool_agent", self._agent_node("MCP_TOOL_CALL"))
-    graph.add_node("api_tool_agent", self._agent_node("API_TOOL_CALL"))
-    graph.add_node("llm_only_agent", self._agent_node("LLM_ONLY"))
-    graph.add_node("fallback", self._fallback_node)
-    graph.set_entry_point("classify_intent")
-    graph.add_conditional_edges("classify_intent", self._route_intent, {
-        "RAG_GROUNDED": "rag_agent", "MCP_TOOL_CALL": "mcp_tool_agent",
-        "API_TOOL_CALL": "api_tool_agent", "LLM_ONLY": "llm_only_agent",
-        "NONE": "fallback",  # no match, or score < min_confidence
-    })
-    for node in ("rag_agent", "mcp_tool_agent", "api_tool_agent", "llm_only_agent"):
-        graph.add_edge(node, END)
-    graph.add_edge("fallback", END)
-    return graph.compile()
-```
+The reference uses E2A `Steps` with a single `Route`. The caller supplies the classified intent in state and passes `intent_score` to `execute`. The workflow retains the legacy hook signatures to preserve claim timing and request propagation. Both validation and dispatch use the same route factory. An unknown intent or a score below the configured threshold selects the fallback.
 
 ## Concurrency: Isolation, Deadlines and Bounded Fan-Out
 
 Concurrency here is owned by invariant, not by a manager: each risk is assigned to a class, a contract or a config key that already exists (Implementation Playbook Section 2.19). The guarantee is effectively-once material effects under at-least-once delivery, never exactly-once.
 
-**Request-local state.** The compiled `StateGraph` is built once and invoked by many requests at once, so nothing request-specific may live on `self` or in module globals. Every `execute()` call starts from its own `OrchestratorState`; the propagation fields (`correlation_id`, `tenant_id`, `message_log`, `failed_keys` and the additive `deadline`) are passed as arguments, never stored as attributes — the same rule `BaseWorkflow` already follows. Agents, the `ModalityPreprocessor` and the tool and LLM services are shared, long-lived and stateless per request; the only mutable state they hold is bounded by design (permits, bulkhead slots, circuit counters, cache entries).
+**Request-local state.** Keep request state local to each execution. Every `execute()` call starts from its own `OrchestratorState`; the propagation fields (`correlation_id`, `tenant_id`, `message_log`, `failed_keys` and the additive `deadline`) are passed as arguments, never stored as attributes — the same rule `BaseWorkflow` already follows. Agents, the `ModalityPreprocessor` and the tool and LLM services are shared, long-lived and stateless per request; the only mutable state they hold is bounded by design (permits, bulkhead slots, circuit counters, cache entries).
 
-**Routing is exclusive, so there is no fan-out by default.** The conditional edge sends a request to exactly one peer. Fan-out is added only for genuinely independent branches — for example a RAG retrieval and a read-only lookup whose results do not depend on each other — and then only with a hard bound (a semaphore no larger than the pod's share of `pod_concurrency`) and one shared deadline for the whole fan-out. A branch that can change state (an MCP or API tool call with a side effect) is never one of several speculative parallel branches. The scaffold's graph has no fan-out edge today; this is the rule for adding one, not an implemented feature.
+**Routing is exclusive, so there is no fan-out by default.** The route sends a request to exactly one peer. Fan-out is added only for genuinely independent branches — for example a RAG retrieval and a read-only lookup whose results do not depend on each other — and then only with a hard bound (a semaphore no larger than the pod's share of `pod_concurrency`) and one shared deadline for the whole fan-out. A branch that can change state (an MCP or API tool call with a side effect) is never one of several speculative parallel branches. The reference dispatches one agent today; this is the rule for adding one, not an implemented feature.
 
 **Deadlines and cancellation.** `BaseWorkflow.execute()` resolves one `deadline` for the request (from an inbound deadline or `request_deadline_seconds`; none when neither is set) and passes it to every agent. The synchronous agent path reaches the asynchronous tool services through `_run_tool()`, which runs the coroutine on the shared bridge loop — never `asyncio.run()`, because a fresh loop per call cannot be cancelled by its parent and breaks per-loop primitives. The wait is bounded by `min(timeout × (retries + 1) + 1, deadline.remaining() + 0.5)`; when it expires the coroutine is **cancelled**, not orphaned, so a timed-out tool call does not keep consuming a bulkhead slot or a connection.
 
@@ -168,7 +147,9 @@ Full detail: `docs/e2a-framework-cloud-landing-zone.md`, Sections 3.1.4 and 8.3.
 
 ## Verification
 
-`MultiAgentOrchestratorWorkflow` was run end-to-end against the real, unmodified `BaseWorkflow.execute()` / `BaseAgent.run()` — not a stub — for all four intents plus an unmatched intent and a below-threshold match. Both the runtime `_get_agent()` dispatch path and the declarative `graph.invoke()` path agree on routing in every case. `issubclass(LLMOnlyAgent, BaseAgent)` is `False`; `issubclass(GenericLLMOnlyAgent, LLMOnlyAgent)` is `True`.
+### Historical example output
+
+The following transcript predates the route migration. The current smoke script checks all four selections, fallback, per-call overrides and claim behavior.
 
 ```
 $ python3 src/workflows/multimodal_orchestrator.py
