@@ -161,7 +161,7 @@ CI starts all three emulators.
 
 ## Firestore conversation history
 
-Use the GCP extra and the matching E2A 1.13 release candidate. The other GCP ports
+Use the GCP extra and the matching E2A v1.13.0 release. The other GCP ports
 load independently. The application supplies the Firestore client, trusted identity
 and participant list. Resolve the subject and tenant at verified ingress. Generate a
 fresh conversation ID on the server and never recycle it for another conversation.
