@@ -7,7 +7,7 @@ from pathlib import Path
 import e2a_adapters
 
 PACKAGE = Path(e2a_adapters.__file__).parent
-AI_MODULES = ('anthropic', 'openai', 'vertexai', 'llama_stack_client', 'cohere', 'mistralai', 'langchain',
+AI_MODULES = ('anthropic', 'openai', 'vertexai', 'llama_stack_client', 'cohere', 'mistralai', 'langchain', 'langgraph', 'langchain_core', 'e2a_orchestration',
               'llama_index', 'litellm', 'ollama')
 AI_SUBMODULES = ('google.genai', 'google.generativeai', 'google.cloud.aiplatform', 'azure.ai',
                  'azure.search', 'azure.identity.aio._internal.ai')

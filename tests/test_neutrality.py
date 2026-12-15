@@ -12,7 +12,7 @@ import e2a
 
 PACKAGE = Path(e2a.__file__).parent
 VENDOR_MODULES = ('anthropic', 'openai', 'google', 'vertexai', 'boto3', 'botocore', 'aioboto3', 'azure',
-                  'llama_stack_client', 'cohere', 'mistralai', 'langchain', 'llama_index', 'litellm', 'ollama')
+                  'llama_stack_client', 'cohere', 'mistralai', 'langchain', 'langgraph', 'langchain_core', 'e2a_orchestration', 'llama_index', 'litellm', 'ollama')
 VENDOR_NAMES = {'anthropic', 'claude', 'openai', 'gpt', 'azure', 'azure_openai', 'foundry', 'bedrock', 'aws',
                 'vertex', 'vertexai', 'gemini', 'google', 'gcp', 'llama', 'meta', 'llama_stack', 'ollama',
                 'cohere', 'mistral'}

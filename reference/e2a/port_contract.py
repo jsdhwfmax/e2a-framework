@@ -29,7 +29,7 @@ from .core import ClaimStatus, PhysicalOutcome
 
 __all__ = ['FakeClock', 'check_idempotency_store', 'check_transactional_store', 'check_lease',
            'check_checkpoint_store', 'check_llm_service', 'check_message_broker', 'check_outbox_store',
-           'check_transactional_outbox', 'check_all']
+           'check_transactional_outbox', 'check_conversation_store', 'check_all']
 
 VALUE = {'amount': '100.25', 'count': 3, 'ratio': 0.5, 'ok': True, 'none': None,
          'nested': {'items': ['a', 'b'], 'unicode': 'Zürich €'}}
@@ -645,7 +645,7 @@ def check_transactional_outbox(make: Callable[[], tuple], race: int = 8) -> List
 
 
 def check_all(idempotency=None, transactional=None, lease=None, checkpoint=None, llm_service=None,
-              message_broker=None, outbox=None, transactional_outbox=None) -> dict:
+              message_broker=None, outbox=None, transactional_outbox=None, conversation=None) -> dict:
     """Run the suites for the factories given; returns {port: [passed scenario names]}."""
     out = {}
     for name, fn, make in (('idempotency', check_idempotency_store, idempotency),
@@ -654,7 +654,51 @@ def check_all(idempotency=None, transactional=None, lease=None, checkpoint=None,
                            ('llm_service', check_llm_service, llm_service),
                            ('message_broker', check_message_broker, message_broker),
                            ('outbox', check_outbox_store, outbox),
+                           ('conversation', check_conversation_store, conversation),
                            ('transactional_outbox', check_transactional_outbox, transactional_outbox)):
         if make is not None:
             out[name] = fn(make)
     return out
+
+
+def check_conversation_store(make, race=8):
+    """Pass make(clock) for an isolated store with positive retention."""
+    from .conversation import ConversationConflict, ConversationMessage
+    from .identity import Identity
+
+    store = make(FakeClock())
+    owner = Identity('a', 'owner')
+    run = _Run('conversation')
+
+    def refused(error, operation, label):
+        try:
+            operation()
+        except error:
+            run.check(label, True)
+            return
+        run.check(label, False)
+
+    store.create(owner, 'thread', participants={'owner', 'peer'})
+    message = ConversationMessage('m', 'hello')
+    store.compare_and_append(owner, 'thread', 0, message)
+    run.check('participant version', store.load(Identity('a', 'peer'), 'thread').version == 1)
+    for outsider in (Identity('a', 'other'), Identity('b', 'owner')):
+        refused(PermissionError, lambda: store.load(outsider, 'thread'), 'foreign load')
+        refused(PermissionError, lambda: store.compare_and_append(
+            outsider, 'thread', 1, ConversationMessage('x', 'foreign')), 'foreign append')
+        refused(PermissionError, lambda: store.delete(outsider, 'thread', 1), 'foreign delete')
+    refused(ConversationConflict, lambda: store.compare_and_append(
+        owner, 'thread', 0, ConversationMessage('next', 'stale')), 'stale append')
+    refused(ConversationConflict, lambda: store.compare_and_append(owner, 'thread', 1, message), 'duplicate')
+    def writer(i):
+        try:
+            store.compare_and_append(owner, 'thread', 1, ConversationMessage(str(i), 'race'))
+            return True
+        except ConversationConflict:
+            return False
+
+    if race > 1:
+        run.check('one writer', sum(_race(race, writer)) == 1)
+    store.delete(owner, 'thread', 2 if race > 1 else 1)
+    refused(PermissionError, lambda: store.load(owner, 'thread'), 'deleted load')
+    return run.passed

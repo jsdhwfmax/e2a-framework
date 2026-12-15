@@ -1,0 +1,131 @@
+from dataclasses import replace
+import time
+
+import pytest
+import e2a
+import e2a_base
+from e2a.port_contract import FakeClock, check_conversation_store
+
+USER = e2a.Identity('a', 'alice')
+
+
+def test_registry():
+    called = []
+    decision = e2a.RouteDecision('lookup', {'id': 1}, 'direct', confidence=1)
+    binding = e2a.RouteBinding('direct', 'read', {'id': int},
+                               lambda who, args: who == USER and args['id'] == 1,
+                               lambda who, args: called.append(args['id']))
+    router = e2a.IntentRouter({'lookup': binding}, lambda text: decision if text else None,
+                              lambda text: called.append('inference'))
+    assert router.route('', explicit=decision) is decision
+    assert router.route('sure') is decision
+    assert not called
+    assert router.route('').clarification
+    called.clear()
+    for bad in (replace(decision, capability_id='unknown'), replace(decision, mode='workflow'),
+                replace(decision, arguments={'id': 2}), replace(decision, clarification='which?'),
+                replace(decision, confidence=float('nan'))):
+        with pytest.raises(PermissionError):
+            router.dispatch(bad, USER, allowed={'lookup'})
+    for who in (e2a.Identity('b', 'alice'), e2a.Identity('a', 'bob'), e2a.Identity('a')):
+        with pytest.raises(PermissionError):
+            router.dispatch(decision, who, allowed={'lookup'})
+    with pytest.raises(PermissionError):
+        router.dispatch(decision, USER, allowed=set())
+    for args in ({'id': True}, {'id': 1, 'tenant_id': 'a'}, {}):
+        with pytest.raises(ValueError):
+            router.dispatch(replace(decision, arguments=args), USER, allowed={'lookup'})
+    with pytest.raises(ValueError):
+        e2a.IntentRouter({'write': replace(binding, mode='adaptive', risk='material')}, None)
+    router.dispatch(decision, USER, allowed={'lookup'})
+    assert called == [1]
+
+
+def test_conversation_contract_and_retention():
+    def make(clock):
+        return e2a.InMemoryConversationStore(retention_seconds=10, clock=clock,
+                                             redact=lambda text: text.replace('secret', '***'))
+    assert check_conversation_store(make)
+    clock = FakeClock()
+    store = make(clock)
+    store.create(USER, 'c', participants={'alice', 'bob'})
+    m = e2a.ConversationMessage('turn', 'secret', (e2a.EvidenceRef('line', 'v1'),),
+                                e2a.WorkflowRef('w', 'pending'))
+    assert store.compare_and_append(USER, 'c', 0, m).messages == (replace(m, text='***'),)
+    with pytest.raises(PermissionError):
+        store.delete(e2a.Identity('a', 'bob'), 'c', 1)
+    with pytest.raises(e2a.ConversationConflict):
+        store.delete(USER, 'c', 0)
+    clock.advance(10)
+    with pytest.raises(PermissionError):
+        store.load(USER, 'c')
+
+
+def test_approval_is_exact_and_current():
+    source = e2a.ArgumentSource(e2a.SourceKind.READ, 'ledger', 'a', time.time(), 'v1', 123)
+    args = {'cents': source}
+    saved = e2a.operation_digest(USER, 'adjust', '7', args)
+
+    def check(who=USER, op='adjust', rev='7', fact=source, fresh=True, digest=saved):
+        return e2a.verify_approval(digest, who, op, rev, {'cents': fact}, max_age=30,
+                                   current=lambda *_: fresh)
+
+    assert check() == {'cents': 123}
+    for change in (dict(who=e2a.Identity('a', 'other')), dict(who=e2a.Identity('b', 'alice')),
+                   dict(op='credit'), dict(rev='8'), dict(fresh=False),
+                   dict(fact=replace(source, value=124)), dict(fact=replace(source, version='v2'))):
+        with pytest.raises(PermissionError):
+            check(**change)
+    old = replace(source, observed_at=time.time() - 100)
+    with pytest.raises(PermissionError):
+        check(fact=old, digest=e2a.operation_digest(USER, 'adjust', '7', {'cents': old}))
+
+
+def test_turn_budget(monkeypatch):
+    monkeypatch.setenv('ADAPTIVE_MODEL_CALLS', '2')
+    assert e2a.TurnBudget().limits['model_calls'] == 2
+    b = e2a.TurnBudget({'adaptive_model_calls': 3}, overrides={'adaptive_model_calls': 1})
+    with b.reserve('model', depth=1, tokens=1, cost_micros=2):
+        with pytest.raises(e2a.BudgetExceeded):
+            with b.reserve('tool', depth=1, cost_micros=0):
+                pytest.fail()
+    with pytest.raises(e2a.BudgetExceeded):
+        with b.reserve('model', depth=1, tokens=1, cost_micros=0):
+            pytest.fail()
+    for key in ('tokens', 'depth', 'cost_micros'):
+        with pytest.raises(e2a.BudgetExceeded):
+            with b.reserve('tool', **{**dict(depth=1, cost_micros=0), key: b.limits[key] + 1}):
+                pytest.fail()
+    assert b.used['cost_micros'] == 2
+    with pytest.raises(e2a.DeadlineExceeded):
+        with e2a.TurnBudget(deadline=e2a.Deadline.after(-1)).reserve('tool', depth=1, cost_micros=0):
+            pytest.fail()
+    assert e2a_base.TurnBudget is e2a.TurnBudget
+
+
+def test_failed_turn_reservations_and_tool_limit():
+    budget = e2a.TurnBudget({'adaptive_tool_calls': 1})
+    with pytest.raises(ValueError):
+        with budget.reserve('model', depth=1, tokens=2):
+            pytest.fail()
+    with pytest.raises(OSError):
+        with budget.reserve('tool', depth=1, cost_micros=0):
+            raise OSError('no response')
+    with pytest.raises(e2a.BudgetExceeded):
+        with budget.reserve('tool', depth=1, cost_micros=0):
+            pytest.fail()
+    with budget.reserve('model', depth=2, tokens=2, cost_micros=3):
+        assert budget.used['tool_calls'] == 1
+
+
+def test_deleted_history_cannot_be_replaced_during_redaction():
+    def redact(text):
+        store.delete(USER, 'c', 0)
+        store.create(USER, 'c', participants={'alice'})
+        return text
+
+    store = e2a.InMemoryConversationStore(retention_seconds=60, redact=redact)
+    store.create(USER, 'c', participants={'alice'})
+    with pytest.raises(e2a.ConversationConflict):
+        store.compare_and_append(USER, 'c', 0, e2a.ConversationMessage('m', 'hidden'))
+    assert not store.load(USER, 'c').messages

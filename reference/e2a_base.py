@@ -41,3 +41,8 @@ from e2a.ports import BasePromptRegistry, BaseTransactionalStore, BaseCacheStore
 from e2a.pipeline import BasePipeline  # noqa: F401
 from e2a.infra import BaseInfraProvisioner, GCPInfraProvisioner  # noqa: F401
 
+from e2a.adaptive import BudgetExceeded, TurnBudget
+from e2a.conversation import (Conversation, ConversationConflict, ConversationMessage, ConversationStore,
+                              EvidenceRef, InMemoryConversationStore, WorkflowRef)
+from e2a.provenance import ArgumentSource, SourceKind, operation_digest, verify_approval
+from e2a.routing import IntentRouter, RouteBinding, RouteDecision
