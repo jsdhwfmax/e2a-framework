@@ -1,5 +1,5 @@
 """Concurrency smoke tests for multimodal_orchestrator.py.
-Run: python smoke_test_multimodal_concurrency.py  (needs langgraph)"""
+Run: python smoke_test_multimodal_concurrency.py"""
 import sys, types, time, asyncio, inspect
 sys.path.insert(0, '.')
 import e2a_base
@@ -35,6 +35,18 @@ class Probe(RestToolService):
         if Probe.mode == 'slow': await asyncio.sleep(5)
         return {'status': 'ok', 'physical_success': True}
 e2a_base._TOOL_SERVICE_CACHE[('http', 'pay')] = Probe()     # one long-lived instance per dependency
+
+workflow = mo.MultiAgentOrchestratorWorkflow(RAG(), Router("LLM_ONLY"))
+plan = workflow._build_workflow()
+check('all four routes preserve agent identity', all(
+    workflow._get_agent(k, intent_score=0.85) is agent for k, agent in workflow.agent_registry.items()))
+check('low confidence and unknown intents fall back', all(
+    workflow._get_agent(k, intent_score=s) is workflow.fallback_agent
+    for k, s in [('UNKNOWN', 1), ('API_TOOL_CALL', 0.84), ('API_TOOL_CALL', float('nan'))]))
+check('per-call registry and required node validation',
+      workflow._get_agent('override', agent_registry={'override': Probe}) is Probe
+      and workflow._validate_workflow(plan)
+      and not workflow._validate_workflow(plan, required_nodes={'missing'}))
 
 store = InMemoryIdempotencyStore()
 def go(intent, query='q', **cfg_extra):

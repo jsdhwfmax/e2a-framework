@@ -411,7 +411,7 @@ An agent's `allowed_tools`, and the governance class's `tool_policy` ({agent: [t
 |---|---|
 | `reference/e2a/` (v1.2) | The `e2a` package, one module per contract area: `core` (exceptions, `Deadline`, outcomes), `config` (`E2A_CONFIG`, `resolve_config`), `resilience`, `observability`, `governance`, `stages`, `validation`, `llm`, `context`, `agents`, `workflows`, `rag`, `tools`, `ports` (stores, locks, `BaseCheckpointStore`, sweeper, reconciler), `pipeline`, `infra`, `conformance`. Imports between modules are explicit; each public name has one home. |
 | `reference/e2a_base.py` | Compatibility module since v1.2: re-exports every name it defined in v1.1.x (the same objects). Until v1.1: the scaffold. Exceptions and concurrency value types; configuration registry; resilience primitives; `_PropagationMixin`; foundation classes (observability, governance, validation); `BaseLLMAgentService`; `BaseAgent`, `BaseWorkflow`, `LLMOnlyAgent`; `BaseRAGPipeline`, `BaseIndexingPipeline`; `BaseToolService`, `RestToolService`, `MCPToolService`, `BaseMCPServer`, tool routing; `BasePromptRegistry`, `BaseMemoryManager`, `BaseSchemaTransformer`, `BaseWebhookDispatcher`; store and lock ports; `BaseOutboxSweeper`, `BaseReconciliationService`; `BasePipeline`; `BaseInfraProvisioner`, `GCPInfraProvisioner`. "Import and subclass. Never modify." |
-| `reference/multimodal_orchestrator.py` | Reference `MultiAgentOrchestratorWorkflow` (LangGraph) with `RAGAgent`, `APIToolAgent`, `MCPToolAgent`, `GenericLLMOnlyAgent`, `FallbackAgent`, `ModalityPreprocessor`, `OrchestratorState`. Lives in `src/workflows/`. |
+| `reference/multimodal_orchestrator.py` | Reference `MultiAgentOrchestratorWorkflow` (E2A Route) with `RAGAgent`, `APIToolAgent`, `MCPToolAgent`, `GenericLLMOnlyAgent`, `FallbackAgent`, `ModalityPreprocessor`, `OrchestratorState`. Lives in `src/workflows/`. |
 | `reference/e2a_inmemory_adapters.py` | Test doubles: `InMemoryIdempotencyStore`, `InMemoryTransactionalStore`, `InMemoryCacheStore`, `InMemoryLease`. |
 | `src/…` (project) | Concrete workflows, agents, pipelines, tool services, inference binding, engines, store adapters, `settings.py` (project config keys). |
 
@@ -458,7 +458,7 @@ An agent's `allowed_tools`, and the governance class's `tool_policy` ({agent: [t
 | `_PropagationMixin` | Implemented | io_config, logging, DLQ, commit gate, LLM bridge. |
 | `_run_on_bridge_loop()` | Function | One process-wide event loop for sync → async calls. |
 | **Reference orchestrator** (`multimodal_orchestrator.py`) | | |
-| `MultiAgentOrchestratorWorkflow` | Reference | LangGraph router over four peer agents + fallback. |
+| `MultiAgentOrchestratorWorkflow` | Reference | E2A route over four peer agents + fallback. |
 | `RAGAgent`, `APIToolAgent`, `MCPToolAgent`, `FallbackAgent` | Reference | `BaseAgent` subclasses. |
 | `GenericLLMOnlyAgent`, `ModalityPreprocessor` | Reference | `LLMOnlyAgent` subclass; STT / extraction stubs. |
 | `OrchestratorState` | TypedDict | Graph state schema. |
@@ -543,7 +543,7 @@ The value types (`Deadline`, `ClaimStatus`, `ClaimResult`, `CommitResult`, `Phys
 | Method | Kind | Signature → returns | Contract |
 |---|---|---|---|
 | `execute` | entry | `(state, config=None, **kwargs) → dict` | `tenant_id` required. Mints `correlation_id` (kwargs › state › uuid4), `io_config`, `deadline`, `idempotency_key`; writes the three IDs into `state`. If an idempotency store is bound and `_requires_idempotency_claim()`: `claim()`; non-`CLAIMED` short-circuits. Then `_build_workflow()` → `_validate_workflow()` (else `ValueError`) → `_get_agent(state['intent'])` → `agent.run(...)` with all propagation fields and `deadline`. `DehydrationInterrupt` → `AWAITING_WEBHOOK`; other exceptions → `failed_keys`, `_handle_error()`. `finally`: telemetry (or `_flush_logs`), settle claim, DLQ, write back logs. |
-| `_build_workflow` | hook | `(config, **kw)` | Build the orchestration graph (e.g. LangGraph). |
+| `_build_workflow` | hook | `(config, **kw)` | Describe the workflow. New ctx hooks return Steps. |
 | `_validate_workflow` | hook | `(workflow, config, **kw) → bool` | Check required nodes; `False` aborts with `ValueError`. |
 | `_get_agent` | hook | `(intent, config, **kw) → BaseAgent` | Registry lookup by intent; may return any object with the `run()` contract (e.g. `LLMOnlyAgent`). |
 | `_generate_idempotency_key` | hook | `(state, config, **kw) → str` | Deterministic key from business content when the client sent none. |
@@ -901,7 +901,7 @@ Every refusal is a `GovernanceRefusal` with `code`, `stage`, `reason` and `retry
 
 | Class | Behaviour |
 |---|---|
-| `MultiAgentOrchestratorWorkflow` | `BaseWorkflow` subclass. `agent_registry`: `RAG_GROUNDED` → `RAGAgent`, `MCP_TOOL_CALL` → `MCPToolAgent`, `API_TOOL_CALL` → `APIToolAgent`, `LLM_ONLY` → `GenericLLMOnlyAgent`; unknown intent or score below `min_confidence` (0.85) → `FallbackAgent`. `_build_workflow()` compiles a LangGraph `StateGraph` (classify → route → agent → END); `_validate_workflow()` checks six required nodes. Claims only tool intents above the threshold; key = SHA-256 of tenant and query. |
+| `MultiAgentOrchestratorWorkflow` | `BaseWorkflow` subclass. `agent_registry`: `RAG_GROUNDED` → `RAGAgent`, `MCP_TOOL_CALL` → `MCPToolAgent`, `API_TOOL_CALL` → `APIToolAgent`, `LLM_ONLY` → `GenericLLMOnlyAgent`; unknown intent or score below `min_confidence` (0.85) → `FallbackAgent`. `_build_workflow()` declares a single Route and retains legacy node-name validation. Claims only tool intents above the threshold; key = SHA-256 of tenant and query. |
 | `RAGAgent` | Grounds the prompt with `rag_pipeline.retrieve()`; confidence = `rag_pipeline._evaluate_answer()`; fallback reason `faithfulness_threshold`. |
 | `APIToolAgent` / `MCPToolAgent` | `_apply_policy()` resolves the tool with transport pinned (`http` / `mcp`), runs it on the bridge loop (`_run_tool`, bounded by deadline or `timeout × (retries + 1)`), sets `state['outcome']`; confidence = `physical_success`. |
 | `GenericLLMOnlyAgent` | Modality from `audio_uri` / `image_uri` / `document_uri`, else text; audio and documents through `ModalityPreprocessor` (stubs in the reference); image reference passed directly. |
@@ -1017,7 +1017,7 @@ Ordering matters: messages are built before the governance gate (so the firewall
 
 *Figure 31 — Intent routing to four peer agents*
 
-Two routing paths exist in the reference: the compiled LangGraph (`classify_intent` → `_route_intent` → agent node) and `BaseWorkflow.execute()`'s own `_get_agent()` call. Both read the same registry and threshold so they cannot diverge; `execute()` builds and validates the graph but routes through `_get_agent()`, passing full propagation fields to `run()`.
+The reference uses E2A `Steps` with a single `Route`. The caller supplies the classified intent in state and passes `intent_score` to `execute`. The workflow retains the legacy hook signatures to preserve claim timing and request propagation. Both validation and dispatch use the same route factory. An unknown intent or a score below the configured threshold selects the fallback.
 
 ### 9.9 Scheduled repair
 
@@ -1274,7 +1274,7 @@ These were found by reading the reference against this design. O-1 to O-4 were r
 | O-10 (resolved in v1.9.0, Section 15.3) | `BaseWorkflow` short-circuit flushes logs locally but does not call `observability_engine`. | Replays and conflicts are invisible in the telemetry backend. | Ship telemetry on the short-circuit path. |
 | O-11 | `_circuit_breaker()` is abstract on governance but never called; `ResiliencePolicy` is the active circuit. | Two circuit concepts. | Document `_circuit_breaker` as a metrics/policy hook or remove it. |
 | O-12 | `BaseWebhookDispatcher.dispatch()` retries immediately without backoff or deadline. | Hot retry loop against a failing receiver. | Route through `ResiliencePolicy`. |
-| O-13 | In the reference orchestrator `_route_intent`/graph nodes call `agent.run(state)` without propagation fields; `execute()` routes via `_get_agent()` instead. | The compiled graph is validated but not executed by `execute()`. | Document the graph as the routing specification, or invoke it with propagation fields. |
+| O-13 | The previous reference validated an unused graph. | Resolved in the R1 candidate. | The shared Route selects the agent and BaseWorkflow propagates context. |
 | O-14 | v1.2 keeps the v1.1 hook signatures and `get_endpoint` as deprecated adapters. | Two styles coexist; each v1.1 class warns once. | Migrate (the O2C migration is the worked example); v1.3 removes the adapters. |
 | O-15 | Conformance rule R2 is a warning by default. | A hook called from outside its class is reported but not blocking. | Run `--strict` in CI now; it becomes the default in v1.3. |
 | O-16 | The v1.2 contracts exist for Python only. | Java services (A2C generates them) stay on the v1.1 shape. | `e2a-java` (deferred wave D). |

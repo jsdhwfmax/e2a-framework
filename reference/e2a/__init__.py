@@ -33,4 +33,10 @@ from .stages import (ApprovalRequired, ApprovalStage, CapacityRefusal, CapacityS
                      RedactionStage, SandboxRefusal, SandboxStage, TokenBudgetRefusal, TokenBudgetStage,
                      ToolRefusal, compile_redactions, redact_text)
 
-__version__ = "1.11.0"
+from .adaptive import BudgetExceeded, TurnBudget
+from .conversation import (Conversation, ConversationConflict, ConversationMessage, ConversationStore,
+                              EvidenceRef, InMemoryConversationStore, WorkflowRef)
+from .provenance import ArgumentSource, SourceKind, operation_digest, verify_approval
+from .routing import IntentRouter, RouteBinding, RouteDecision
+
+__version__ = "1.12.0"

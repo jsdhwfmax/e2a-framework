@@ -16,6 +16,9 @@ et_failed_key:
 The entry point creates these once per request and passes the same objects down.
 The context is never written into the state.
 """
+import asyncio
+from contextlib import contextmanager
+from copy import deepcopy
 import hashlib
 import json
 import time
@@ -26,7 +29,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional
 
 from .config import E2A_CONFIG, resolve_config
 from .core import Deadline, PhysicalOutcome
-from .resilience import run_sync
+from .resilience import run_sync, _await_bridge, _on_bridge
 from .stages import ToolRefusal
 
 _UNSET = object()
@@ -149,6 +152,7 @@ class _Access:
                  trajectory: Optional[List[Dict[str, Any]]] = None) -> None:
         config = config or {}
         self._ctx, self._config, self._messages = ctx, dict(config), messages
+        self._authorize = None
         self._trajectory = trajectory          # v1.9.0: every call recorded (state['trajectory'])
         self._tools = dict(tools if tools is not None else config.get('tools') or {})
         self._resources = dict(resources if resources is not None else config.get('resources') or {})
@@ -172,20 +176,24 @@ class _Access:
                                  'outcome': outcome, 'status': status,
                                  'latency_ms': round((time.time() - started) * 1000, 1)})
 
-    def _call(self, name: str, payload: Mapping[str, Any], **call_kwargs) -> Dict[str, Any]:
+    @contextmanager
+    def _attempt(self, name, payload):
         started = time.time()
+        result = {}
         try:
-            result = self.__call(name, payload, **call_kwargs)
+            yield result
         except ToolDenied:
             self._record(name, payload, 'DENIED', 'DENIED', started)
+            raise
+        except asyncio.CancelledError:
+            self._record(name, payload, 'UNKNOWN' if self.material else 'NOT_COMMITTED', 'CANCELLED', started)
             raise
         except Exception as error:
             self._record(name, payload, 'ERROR', type(error).__name__, started)
             raise
         self._record(name, payload, PhysicalOutcome(result['outcome']).value, str(result.get('status', '')), started)
-        return result
 
-    def __call(self, name: str, payload: Mapping[str, Any], **call_kwargs) -> Dict[str, Any]:
+    def _prepare_call(self, name, payload):
         if name not in self._tools:
             raise KeyError(f"no tool named '{name}'")
         if self._allowed is not None and name not in self._allowed:
@@ -195,17 +203,24 @@ class _Access:
             kind = 'material' if getattr(tool, 'material', False) else 'read-only'
             where = 'io_modify' if self.material else 'io_read'
             raise ToolDenied(f"tool '{name}' is {kind}; it cannot be called through {where}")
+        if self._authorize is not None and (not self._ctx.tenant_id or self._ctx.expired()):
+            raise ToolDenied('active tenant context required for scoped reads')
+        if self._authorize is not None and self._authorize(self._ctx, name, deepcopy(payload)) is not True:
+            raise ToolDenied(f"access denied for '{name}'")
         timeout = float(self._ctx.setting('timeout', 5.0)) * (1 + int(self._ctx.setting('retries', 0))) + 1.0
         if self._ctx.deadline:
             timeout = max(0.01, min(timeout, self._ctx.deadline.remaining()))
+        return tool, timeout
+
+    @contextmanager
+    def _transport(self, name, result):
         try:
-            result = run_sync(tool.execute(dict(payload), self._config, ctx=self._ctx, **call_kwargs),
-                              timeout=timeout)
+            yield
         except (PermissionError, ValueError, KeyError):
             raise
-        except Exception as error:      # transport failure after the tool's own retries
+        except Exception as error:
             outcome = PhysicalOutcome.UNKNOWN if self.material else PhysicalOutcome.NOT_COMMITTED
-            result = {'status': 'ERROR', 'physical_success': False, 'outcome': outcome, 'error': str(error)}
+            result.update(status='ERROR', physical_success=False, outcome=outcome, error=str(error))
         if self.material:
             result['outcome'] = PhysicalOutcome(result.get('outcome') or (
                 PhysicalOutcome.COMMITTED if result.get('physical_success') else PhysicalOutcome.NOT_COMMITTED))
@@ -213,15 +228,54 @@ class _Access:
             result['outcome'] = PhysicalOutcome.NOT_COMMITTED
         if self._messages is not None:
             self._messages.info('tool_call', tool=name, outcome=result['outcome'].value)
-        return result
+
+    def _call(self, name, payload, **kwargs):
+        if self._authorize is not None:
+            payload = deepcopy(dict(payload))
+        with self._attempt(name, payload) as result:
+            tool, timeout = self._prepare_call(name, payload)
+            if _on_bridge():
+                raise RuntimeError('use await access.acall on the bridge loop')
+            with self._transport(name, result):
+                result.update(run_sync(tool.execute(dict(payload), self._config, ctx=self._ctx, **kwargs),
+                                       timeout=timeout))
+            return result
+
+    async def _acall(self, name, payload, **kwargs):
+        if self._authorize is not None:
+            payload = deepcopy(dict(payload))
+        with self._attempt(name, payload) as result:
+            tool, timeout = self._prepare_call(name, payload)
+            with self._transport(name, result):
+                result.update(await _await_bridge(tool.execute(dict(payload), self._config, ctx=self._ctx, **kwargs),
+                                                  timeout))
+            return result
 
 
 class ReadAccess(_Access):
     """`io_read`: replay-safe tool calls (retried freely) and named resources."""
     material = False
 
+    def scoped(self, *, allowed, authorize):
+        """Narrow access for adaptive reads. No resource handles or implicit grants."""
+        if not isinstance(allowed, (set, frozenset)) or not callable(authorize):
+            raise ValueError('explicit read set and per-read authorization required')
+        names = allowed if self._allowed is None else self._allowed.intersection(allowed)
+        if any(n not in self._tools or getattr(self._tools[n], 'material', False) for n in names):
+            raise ToolDenied('only registered reads can be scoped')
+        child = ReadAccess(self._ctx, self._config, tools=self._tools, resources={}, allowed=names,
+                           messages=self._messages, trajectory=self._trajectory)
+        previous = self._authorize
+        child._authorize = lambda ctx, name, args: (
+            (previous is None or previous(ctx, name, deepcopy(args)) is True)
+            and authorize(ctx, name, args) is True)
+        return child
+
     def call(self, name: str, payload: Mapping[str, Any]) -> Dict[str, Any]:
         return self._call(name, payload, safe_to_retry=True)
+
+    async def acall(self, name: str, payload: Mapping[str, Any]) -> Dict[str, Any]:
+        return await self._acall(name, payload, safe_to_retry=True)
 
 
 class ModifyAccess(_Access):
@@ -232,10 +286,19 @@ class ModifyAccess(_Access):
     material = True
 
     def call(self, name: str, payload: Mapping[str, Any], idempotency_key: Optional[str] = None) -> Dict[str, Any]:
+        key, refusal = self._material_key(name, idempotency_key)
+        return refusal or self._call(name, payload, idempotency_key=key)
+
+    async def acall(self, name: str, payload: Mapping[str, Any], idempotency_key: Optional[str] = None) -> Dict[str, Any]:
+        key, refusal = self._material_key(name, idempotency_key)
+        return refusal or await self._acall(name, payload, idempotency_key=key)
+
+    def _material_key(self, name, idempotency_key):
         key = idempotency_key or self._ctx.idempotency_key
         if not key:
             raise ValueError(f"material tool '{name}' needs an idempotency key")
         if self._ctx.expired():
-            return {'status': 'DEADLINE', 'physical_success': False, 'outcome': PhysicalOutcome.NOT_COMMITTED,
-                    'error': 'request deadline passed before the call'}
-        return self._call(name, payload, idempotency_key=key)
+            return None, {'status': 'DEADLINE', 'physical_success': False,
+                          'outcome': PhysicalOutcome.NOT_COMMITTED,
+                          'error': 'request deadline passed before the call'}
+        return key, None

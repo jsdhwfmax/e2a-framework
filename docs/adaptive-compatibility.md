@@ -1,0 +1,74 @@
+# R1 • Python adaptive contracts
+
+This candidate adds opt-in contracts to E2A. The fixed agent and workflow paths remain the defaults. No model loop, conversation endpoint, durable backend or provider transport is enabled. The core wheel has no new runtime dependency.
+
+## Compatibility and rollout
+
+| Component | Baseline | Candidate and gate |
+|---|---|---|
+| Python core | 1.11.0 | 1.12.0 candidate, Python 3.11+, verified locally on 3.12. Keep released pins until review and tagging. |
+| e2a-adapters | 1.11.0, core >=1.7,<2 | No adapter API change. Run the emulator suites before relying on backend parity. |
+| Managed providers | Requires the core and adapter Git sources at v1.11.0 | An install with the local 1.12.0 core conflicts. Align explicit source pins and verify the combined extras in a separate compatibility release before upgrading these consumers. |
+| Assistant, audit, reconciliation, O2C | E2A v1.11.0 | Test code compatibility separately from installation. Change consumer manifests and regenerate locks only after a compatible tagged set exists. |
+| A2C | Main selects v1.9.1 | Retain current generator pair. The hub sample explicitly requests v1.2.0 and fails with A2C main. |
+| Java | Existing tagged versions | Unchanged. |
+
+Roll back by disabling the consumer opt-in and restoring its previous release pins. Preserve existing claims, approvals, conversation data and recorded outcomes. Resolve unknown writes through readback under the original key.
+
+## Migrate one read at a time
+
+Existing synchronous hooks keep calling `io_read.call`. Inside a coroutine use the same access object with `await io_read.acall`. Both use the shared bridge. A synchronous call on that loop fails immediately. Cancellation propagates. Treat a cancelled material operation as potentially committed and reconcile before retrying.
+
+```python
+async def read_line(io_read, identity, line_id, can_read):
+    scoped = io_read.scoped(
+        allowed={'line'},
+        authorize=lambda ctx, name, args: (
+            ctx.tenant_id == identity.tenant_id
+            and set(args) == {'line_id'}
+            and can_read(identity, args['line_id'])
+        ),
+    )
+    return await scoped.acall('line', {'line_id': line_id})
+```
+
+Bind the verified identity at ingress. Only expose the scoped operation to an adaptive wrapper. Enforce record permissions before every access, including retrieval and follow-ups. Project, bound and redact the result before model use. Use opaque references for sensitive inputs because the existing trajectory records scalar arguments. Keep credentials in trusted service bindings. Material tools stay outside the loop. Only a governed workflow can use `ModifyAccess.acall` with an idempotency key.
+
+## Dispatch and budgets
+
+```python
+from e2a import IntentRouter, RouteBinding, RouteDecision, TurnBudget
+
+def registry(can_view, view):
+    binding = RouteBinding('direct', 'read', {'line_id': str},
+                           lambda who, a: can_view(who, a['line_id']), view)
+    return IntentRouter({'view_line': binding}, rules=lambda text: None)
+
+def lookup(router, identity, line_id, grants):
+    request = RouteDecision('view_line', {'line_id': line_id}, 'direct')
+    return router.dispatch(router.route('', explicit=request), identity, allowed=grants)
+```
+
+Applications bind handlers and derive grants from trusted policy. Rules may return a decision, a clarification, or None to allow an optional classifier. Only an explicit adaptive binding may investigate. Check application-specific argument semantics in the authorization predicate. A material binding must target the governed workflow entry point. Confidence has no authority.
+
+Share one `TurnBudget(config, deadline=ctx.deadline)` across planning, tool use and evaluated synthesis. Before each call use `with budget.reserve('model', depth=1, tokens=512, cost_micros=2500) as deadline` and propagate the yielded deadline. The caller supplies the actual nesting depth and conservative input-plus-output and price ceilings. Reject missing bounds. Use zero cost only for known free calls. Reservations remain charged on cancellation and failure. Report actual usage separately. Do not hold a model permit around another model call. E2A retains ownership of transport retries and admission.
+
+| Config key | Default per turn |
+|---|---:|
+| adaptive_model_calls | 4 |
+| adaptive_tool_calls | 8 |
+| adaptive_tokens | 8192 |
+| adaptive_cost_micros | 100000 millionths of the configured billing currency |
+| adaptive_seconds | 30 |
+| adaptive_concurrency | 1 |
+| adaptive_depth | 6 |
+
+These are provisional opt-in defaults. Resolve through the normal override, config, environment, profile and default order. The environment names are uppercase versions of the keys. The runtime must bind a price source and enforce the bounds it reserves.
+
+## History and approval
+
+Use `InMemoryConversationStore(retention_seconds=ttl, redact=policy_redactor)` for offline use. A trusted provisioner chooses unique IDs and an explicit participant set containing the owner. Never reuse deleted IDs. The owner may delete with an expected version. Expiry is absolute from creation. Reads and writes purge expired entries. Call `purge_expired()` on a timer for idle stores. The reference ACL is fixed. Check current entitlement at ingress and revoke access there. Use only opaque authorized evidence and workflow identifiers. Redaction applies to message text. Reject credentials and sensitive reference fields before storage.
+
+Load the authorized snapshot and call `compare_and_append(identity, conversation_id, snapshot.version, message)` with a stable message ID. A conflict requires a fresh authorized read. The application must serialize whole turns or reserve them before dispatch. A message append does not commit a workflow. Retain the turn-to-claim association outside chat, recover partial failures by querying that claim, and never replan on approval resume. Check an adapter with `e2a.port_contract.check_conversation_store(make)` where make accepts a clock.
+
+Compute `operation_digest` from the verified requester, registered operation, authoritative revision and complete sourced arguments. Use canonical minor units and include currency. Store the digest in a trusted immutable approval checkpoint. A digest alone grants no authority. Require independent approval, entitlement and quorum through the existing workflow. On resume call `verify_approval` with the original requester and a trusted current-state and per-source permission predicate. Reject changes, stale or future observations, and missing authorization. Condition the actual write on the same revision. Keep the existing stable effect key and physical readback. Neither conversation history nor a model response confirms a write.

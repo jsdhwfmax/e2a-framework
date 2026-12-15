@@ -9,14 +9,10 @@ import pytest
 
 REFERENCE = Path(__file__).resolve().parents[1] / "reference"
 SCRIPTS = sorted(REFERENCE.glob("smoke_test_*.py"))
-# Scripts that need an optional third-party library are skipped when it is not installed.
-OPTIONAL = {"smoke_test_multimodal_concurrency": "langgraph"}
 
 
 @pytest.mark.parametrize("script", SCRIPTS, ids=[s.stem for s in SCRIPTS])
 def test_smoke_script(script):
-    if script.stem in OPTIONAL:
-        pytest.importorskip(OPTIONAL[script.stem])
     done = subprocess.run([sys.executable, "-I", "-W", "always", script.name], cwd=REFERENCE,
                           capture_output=True, text=True, timeout=600)
     assert done.returncode == 0, done.stdout[-2000:] + done.stderr[-2000:]

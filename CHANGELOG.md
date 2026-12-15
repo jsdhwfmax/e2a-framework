@@ -2,6 +2,13 @@
 
 All notable changes to the E2A framework documents and reference code.
 
+## Unreleased • Python core 1.12.0 candidate
+
+- Add async access on the shared bridge, scoped reads and a guard against blocking the bridge from itself.
+- Add optional route bindings, conversation port and in-memory adapter, operation evidence and per-turn reservations.
+- Replace the unused multimodal graph with E2A routing. Its smoke now runs in the base install.
+- [Compatibility and migration](docs/adaptive-compatibility.md). Existing lifecycle entry points and Java remain unchanged.
+
 ## v1.11.0 — Cloud Run IAM as the identity at ingress and between services (hub design note GCP-01)
 
 Additive. Existing identity sources, presets and workload modes behave as before.

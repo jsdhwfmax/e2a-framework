@@ -38,7 +38,7 @@ Every E2A framework class follows an identical three-tier method access pattern.
 |---------------|------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
 | **Layer**     | **Framework Contract**                                                                                                             | **Cloud Landing Zone Equivalent**                                                                                              | **Governance Rule**                                                            |
 | **PUBLIC**    | Governed entry points — run() / execute() / bootstrap(), plus a second method only for a genuine capability (v1.2: resume(), serve_async()). Orchestrate the full lifecycle. Never overridden. | API Gateway / Application Load Balancer — single ingress, traffic governance, auth enforcement, rate limiting.                 | One door in. Governance enforced at the boundary.                              |
-| **PROTECTED** | Abstract domain hooks — _build_messages(), _apply_policy(), _evaluate_output(). Subclass overrides for domain logic.             | Business Logic Tier — ECS/EKS microservices, Lambda functions, LangGraph agents. Domain-specific; replaceable per environment. | Domain changes here. Infrastructure constraints enforced by abstract contract. |
+| **PROTECTED** | Abstract domain hooks — _build_messages(), _apply_policy(), _evaluate_output(). Subclass overrides for domain logic.             | Business Logic Tier — ECS/EKS microservices, Lambda functions, E2A agents. Domain-specific; replaceable per environment. | Domain changes here. Infrastructure constraints enforced by abstract contract. |
 | **PRIVATE**   | Infrastructure helpers — __write_file(), __ensure_idempotency(), __track_usage(). Fixed mechanics. Never touched by subclasses. (The model call itself is delegated to BaseLLMAgentService.) | Data & Infrastructure Tier — RDS/DynamoDB, S3, SQS, Secrets Manager, VPC internals. Shared; never directly exposed.            | No direct access. Infrastructure as immutable contract.                        |
 
 ## 2.2 The Complete Class-to-Zone Mapping
@@ -59,7 +59,7 @@ The table below establishes the full structural isomorphism. Every framework con
 | **CriticAgent**            | RAGAS CI/CD Gate + CloudWatch SLO Alarm                      | Deployment blocked if quality score < 0.85; auto-rollback triggered                   |
 | **_fallback()**           | Circuit Breaker + Dead Letter Queue (DLQ)                    | pybreaker / AWS SQS DLQ — degraded path activated on failure                           |
 | **_handle_error()**       | Centralized Error Bus — EventBridge + SNS                    | Structured error events routed to ops topic; PagerDuty integration                     |
-| **BaseWorkflow**           | Step Functions / LangGraph StateGraph Orchestrator           | State machine enforces execution order; same as build_workflow() DAG definition        |
+| **BaseWorkflow**           | E2A Steps and Route           | State machine enforces execution order; same as build_workflow() DAG definition        |
 | **BaseRAGPipeline**        | OpenSearch Serverless + Bedrock Knowledge Base               | Chunk → Embed → Index → Search → Rerank pipeline; S3 source bucket                     |
 | **BaseToolService**        | Internal Microservice Mesh (App Mesh / ALB internal)         | Private ALB; tool services not publicly addressable                                    |
 | **ScaffoldRequest (P0)**   | Account Vending Machine Input Contract                       | Control Tower: project_type → account OU; platform → region config                     |
@@ -126,7 +126,7 @@ E2A defines five core abstract classes: BaseAgent, BaseWorkflow, BaseRAGPipeline
 |                                |                              |                                                     |                                                               |
 |--------------------------------|------------------------------|-----------------------------------------------------|---------------------------------------------------------------|
 | **E2A Class**                  | **Cloud Zone / Tier**        | **AWS Services**                                    | **Network Boundary**                                          |
-| **BaseWorkflow**               | Orchestration Tier           | Step Functions / LangGraph on ECS                   | Private subnet; receives from API GW, routes to agents        |
+| **BaseWorkflow**               | Orchestration Tier           | E2A workflow on ECS                   | Private subnet; receives from API GW, routes to agents        |
 | **BaseAgent**                  | Compute Tier (Agent Layer)   | ECS Fargate tasks / Lambda                          | Private subnet; calls Bedrock (VPC endpoint), tool services   |
 | **BaseLLMAgentService**        | Inference Gateway Tier (Tier 2b) | ECS Fargate / EKS pods, autoscaled; private endpoint to model provider | Private subnet; the only tier with a route to model endpoints |
 | **BaseRAGPipeline**            | Knowledge Tier               | OpenSearch Serverless, S3, Bedrock Titan Embeddings | Isolated VPC endpoint; no public ingress                      |
@@ -151,7 +151,7 @@ This mechanism is structurally identical to AWS Service Control Policy (SCP): a 
 
 ## 4.2 SDLCWorkflow — The Multi-Agent Pipeline as Cloud Pipeline
 
-A2C's SDLCWorkflow chains five specialist agents in a LangGraph StateGraph: RequirementsAgent → CodeGenAgent → IaCAgent → CICDAgent → CodeCriticAgent. This is architecturally a CI/CD pipeline enforced at the agent level — each stage is a governed compute unit, each handoff is a typed state transition, and the final CodeCriticAgent is the deployment gate.
+A2C's SDLCWorkflow chains five specialist agents through SDLCAgentChain: RequirementsAgent → CodeGenAgent → IaCAgent → CICDAgent → CodeCriticAgent. This is architecturally a CI/CD pipeline enforced at the agent level — each stage is a governed compute unit, each handoff is a typed state transition, and the final CodeCriticAgent is the deployment gate.
 
 |                       |                                    |                                                     |                                                         |
 |-----------------------|------------------------------------|-----------------------------------------------------|---------------------------------------------------------|
@@ -213,7 +213,7 @@ P0's six concrete bootstrapper subclasses (PythonPoetryBootstrapper, JavaMavenBo
 |                          |                                   |                               |                            |
 |--------------------------|-----------------------------------|-------------------------------|----------------------------|
 | **P0 Concrete Subclass** | **Cloud Platform Template**       | **Container Base Image**      | **Default Compute Target** |
-| PythonPoetryBootstrapper | FastAPI / LangGraph template      | python:3.12-slim (non-root)   | ECS Fargate / Lambda       |
+| PythonPoetryBootstrapper | FastAPI / E2A template      | python:3.12-slim (non-root)   | ECS Fargate / Lambda       |
 | JavaMavenBootstrapper    | Spring Boot microservice template | eclipse-temurin:21-jre-alpine | ECS Fargate / EKS          |
 | JavaGradleBootstrapper   | Spring Boot + Gradle template     | eclipse-temurin:21-jre-alpine | ECS Fargate / EKS          |
 | NodeNpmBootstrapper      | Express / Next.js template        | node:20-alpine (non-root)     | Lambda / ECS Fargate       |
@@ -297,7 +297,7 @@ Combining all four frameworks, the complete cloud-native landing zone implements
 |-------------------------|------------------------------------------------------------------|------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
 | **Zone Tier**           | **Framework Layer**                                              | **Subnet Type**                          | **Resources + Security Controls**                                                                                                        |
 | **Public Ingress**      | Public method (run/execute/bootstrap)                            | Public subnet                            | API Gateway + ALB. WAF WebACL. Route53. SSL termination. Rate limiting. No direct EC2/ECS access.                                        |
-| **Orchestration**       | BaseWorkflow / BootstrapAndGenerateWorkflow                      | Private subnet                           | Step Functions / LangGraph ECS task. Receives from Public tier ALB only. Orchestrates agents.                                            |
+| **Orchestration**       | BaseWorkflow / BootstrapAndGenerateWorkflow                      | Private subnet                           | E2A workflow in an ECS task. Receives from Public tier ALB only. Orchestrates agents.                                            |
 | **Compute (Agent)**     | Protected methods (_validate, _apply_policy, _build_messages) | Private subnet                           | ECS Fargate tasks / Lambda. IAM Role: read DynamoDB, call Bedrock via VPC endpoint, call Tool tier via internal ALB. No public ingress.  |
 | **Knowledge (RAG)**     | BaseRAGPipeline                                                  | Private subnet (isolated)                | OpenSearch Serverless. S3 document store. Bedrock Titan Embeddings (VPC endpoint). Accessible from Compute tier SG only.                 |
 | **Integration (Tools)** | BaseToolService                                                  | Private subnet                           | Internal ALB + ECS microservices (create_order, check_stock, risk_score). Accessible from Compute tier SG only. No public ALB.           |
@@ -534,8 +534,8 @@ The three active portfolio projects directly instantiate this cloud landing zone
 |                                   |                                            |                                                           |                                                                                                                                                                                                                             |
 |-----------------------------------|--------------------------------------------|-----------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | **Project**                       | **Framework Stack Applied**                | **Landing Zone Pattern**                                  | **Key Architectural Demonstration**                                                                                                                                                                                         |
-| **payment-reconciliation-engine**     | G2C → E2A → A2C → P0                       | Lambda + DynamoDB + SQS + Bedrock RAG + LangGraph         | BaseRAGPipeline as Knowledge Tier; BaseToolService as Integration Tier; DynamoDB idempotency as private method pattern; RAGAS CI/CD gate as CriticAgent equivalent.                                                         |
-| **order-to-cash-agentic-ai**      | G2C → E2A → A2C → P0                       | ECS Fargate + LangGraph StateGraph + OpenSearch + Bedrock | BaseWorkflow as orchestration tier (LangGraph StateGraph); multi-agent pattern (RouteAgent, KnowledgeAgent, FinanceAgent) as protected method tier; CriticAgent SLO gate as deployment gate.                                |
+| **payment-reconciliation-engine** | Deterministic matching and E2A exception triage | AWS or GCP | Conditional transactions and ledger idempotency govern adjustments. |
+| **order-to-cash-agentic-ai** | Governed specialist workflow | GCP | O2CWorkflow uses E2A Steps and Route with one claim. |
 | **financial-settlement-platform** | G2C → E2A → A2C → P0 + Java 21 Spring Boot | EKS + RDS + ElastiCache + Python G2C generators           | Java abstract class (BaseSettlementAgent) as landing zone blueprint; REF_ELEM_KEY idempotency as private method pattern; SAP TM financial integrity controls mapped to DynamoDB conditional write + UNIQUE INDEX invariant. |
 
 > **PORTFOLIO EFFICIENCY CLAIM**

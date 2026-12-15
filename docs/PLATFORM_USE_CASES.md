@@ -20,7 +20,7 @@ A drop-in, runtime-invariant abstract contract (`BaseAgent`, `BaseValidationServ
 *Concurrency implication:* balance-affecting commands rely on the existing conditional commit and, for an uncertain outcome, reconciliation rather than retry; the proposed domain classes would add business invariants on top, and remain proposed.
 
 ### 3. 🟢 AI-Assisted SDLC Orchestration (A2C)
-An automated multi-agent software development lifecycle utilizing a LangGraph chain: `RequirementsAgent → CodeGenAgent → IaCAgent → CICDAgent → CodeCriticAgent`. The framework uses `_apply_policy()` to inject mandatory NFRs (idempotency, circuit breakers, health checks) *before* the LLM code synthesis phase. The deployment is gated by `CodeCriticAgent` and `BasePipeline._run_rag_eval()`, strictly enforcing RAGAS faithfulness thresholds (≥0.75).
+An automated multi-agent software development lifecycle using A2C’s SDLCAgentChain: `RequirementsAgent → CodeGenAgent → IaCAgent → CICDAgent → CodeCriticAgent`. The framework uses `_apply_policy()` to inject mandatory NFRs (idempotency, circuit breakers, health checks) *before* the LLM code synthesis phase. The deployment is gated by `CodeCriticAgent` and `BasePipeline._run_rag_eval()`, strictly enforcing RAGAS faithfulness thresholds (≥0.75).
 *Concurrency implication:* AI-DLC builds are admitted under per-instance and per-tenant limits and share model quota through the inference gateway, so one tenant's burst of builds cannot starve another's.
 
 ### 4. 🟢 Meta-Platform Generation & Paved-Path Platforms (P0 + G2C)

@@ -2,7 +2,7 @@
 #
 # Four peer agents — RAGAgent, MCPToolAgent, APIToolAgent, and
 # GenericLLMOnlyAgent (a concrete subclass of the abstract LLMOnlyAgent
-# in src/e2a_base.py) — orchestrated by a LangGraph StateGraph, with
+# in src/e2a_base.py) — orchestrated by an E2A Route, with
 # FallbackAgent handling any intent that matches none of the four (or
 # that the semantic router scores below min_confidence). Drop into
 # src/workflows/. Imports everything it builds on from src/e2a_base.py
@@ -14,7 +14,7 @@ import asyncio
 import os
 from typing import Any, Dict, Optional, TypedDict
 
-from langgraph.graph import StateGraph, END
+from e2a import Route, Steps
 
 from src.e2a_base import (
     Deadline,
@@ -246,7 +246,7 @@ class FallbackAgent(BaseAgent):
 # collaborators, exactly like RestToolService/MCPToolService above —
 # reusable across any tenant unmodified, so they belong beside those,
 # not beside RefundAgent/OrderOpsAgent in src/agents/. _build_workflow() (abstract in BaseWorkflow,
-# Section 2.4) constructs the LangGraph StateGraph that _validate_workflow()
+# Section 2.4) constructs the route that _validate_workflow()
 # checks before BaseWorkflow.execute() calls _get_agent() and agent.run() —
 # execute() itself is inherited unchanged, never overridden here, exactly
 # as Section 4.3 requires ("the public method is never overridden").
@@ -260,7 +260,7 @@ class MultiAgentOrchestratorWorkflow(BaseWorkflow):
         self.min_confidence = min_confidence
         # Note: LLM_ONLY resolves to a GenericLLMOnlyAgent, an instance
         # of the standalone LLMOnlyAgent abstract line above — not of
-        # BaseAgent. Both satisfy the same run() contract, so the graph
+        # BaseAgent. Both satisfy the same run() contract, so the route
         # and _get_agent() below treat all four uniformly.
         self.agent_registry: Dict[str, Any] = {
             "RAG_GROUNDED": RAGAgent(rag_pipeline),
@@ -271,52 +271,23 @@ class MultiAgentOrchestratorWorkflow(BaseWorkflow):
         self.fallback_agent = FallbackAgent()
 
     def _build_workflow(self, config=None, **kwargs):
-        graph = StateGraph(OrchestratorState)
-        graph.add_node("classify_intent", self._classify_intent_node)
-        graph.add_node("rag_agent", self._agent_node("RAG_GROUNDED"))
-        graph.add_node("mcp_tool_agent", self._agent_node("MCP_TOOL_CALL"))
-        graph.add_node("api_tool_agent", self._agent_node("API_TOOL_CALL"))
-        graph.add_node("llm_only_agent", self._agent_node("LLM_ONLY"))
-        graph.add_node("fallback", self._fallback_node)
+        # Preserve the legacy hook signature and its claim, propagation and replay semantics.
+        return Steps(self._dispatch_route(**kwargs))
 
-        graph.set_entry_point("classify_intent")
-        graph.add_conditional_edges(
-            "classify_intent",
-            self._route_intent,
-            {
-                "RAG_GROUNDED": "rag_agent",
-                "MCP_TOOL_CALL": "mcp_tool_agent",
-                "API_TOOL_CALL": "api_tool_agent",
-                "LLM_ONLY": "llm_only_agent",
-                "NONE": "fallback",  # no match, or score < min_confidence
-            },
-        )
-        for node in ("rag_agent", "mcp_tool_agent", "api_tool_agent", "llm_only_agent"):
-            graph.add_edge(node, END)
-        graph.add_edge("fallback", END)
-        return graph.compile()
+    def _dispatch_route(self, **kwargs):
+        registry = kwargs.get("agent_registry", self.agent_registry)
+        if not kwargs.get("intent_score", 1.0) >= self.min_confidence:
+            registry = {}
+        return Route("dispatch", by="intent", agents=registry, default=self.fallback_agent)
 
     def _validate_workflow(self, workflow, config=None, **kwargs) -> bool:
-        required_nodes = kwargs.get("required_nodes", {
-            "classify_intent", "rag_agent", "mcp_tool_agent",
-            "llm_only_agent", "api_tool_agent", "fallback",
-        })
-        graph_nodes = set(workflow.get_graph().nodes.keys())
-        return required_nodes.issubset(graph_nodes)
+        supported = {"classify_intent", "rag_agent", "mcp_tool_agent", "llm_only_agent",
+                     "api_tool_agent", "fallback", "__start__", "__end__"}
+        return (isinstance(workflow, Steps) and isinstance(workflow.steps[0], Route)
+                and kwargs.get("required_nodes", set()).issubset(supported))
 
     def _get_agent(self, intent, config=None, **kwargs):
-        """The dispatch BaseWorkflow.execute() actually calls (Section 2.4).
-        Returns a BaseAgent instance for RAG_GROUNDED/MCP_TOOL_CALL/
-        API_TOOL_CALL, or an LLMOnlyAgent instance for LLM_ONLY — both
-        satisfy the same run() contract, so execute() calling
-        agent.run(...) works unmodified either way. Mirrors
-        _route_intent() below exactly — same registry, same fallback
-        rule — so the two never drift apart."""
-        agent_registry = kwargs.get("agent_registry", self.agent_registry)
-        score = kwargs.get("intent_score", 1.0)
-        if intent not in agent_registry or score < self.min_confidence:
-            return self.fallback_agent
-        return agent_registry[intent]
+        return self._dispatch_route(**kwargs).agent_for({"intent": intent})
 
     def _requires_idempotency_claim(self, state, config=None, **kwargs) -> bool:
         """Only tool-call intents can have a material side effect. RAG,
@@ -334,32 +305,15 @@ class MultiAgentOrchestratorWorkflow(BaseWorkflow):
     def _handle_error(self, error, state, config=None, **kwargs):
         kwargs["failed_keys"].append(state.get("correlation_id"))
 
-    # -- LangGraph node functions -------------------------------------
+    # Explicit classification helper. execute accepts an already classified intent.
     def _classify_intent_node(self, state):
         intent, score = self.semantic_router.classify_intent(state["query"])
         state["intent"], state["intent_score"] = intent, score
         return state
 
-    def _route_intent(self, state) -> str:
-        if state["intent"] not in self.agent_registry or \
-                state["intent_score"] < self.min_confidence:
-            return "NONE"
-        return state["intent"]
-
-    def _agent_node(self, intent: str):
-        agent = self.agent_registry[intent]
-
-        def node(state):
-            return agent.run(state)
-        return node
-
-    def _fallback_node(self, state):
-        return self.fallback_agent.run(state)
-
-
 if __name__ == "__main__":
     # Smoke test against the real src/e2a_base.py scaffold — builds and
-    # validates the graph, and drives BaseWorkflow.execute() (inherited,
+    # validates the route, and drives BaseWorkflow.execute() (inherited,
     # unmodified) through all five peer paths without a live LLM, tool
     # backend, or vector store. See tests/ for wired integration tests.
     class _StubRAGPipeline(BaseRAGPipeline):
