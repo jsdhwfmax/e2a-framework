@@ -168,13 +168,16 @@ class _Access:
     def _record(self, name: str, payload: Mapping[str, Any], outcome: str, status: str, started: float) -> None:
         if self._trajectory is None:
             return
+        details = {"kind": "tool", "tool": name, "access": "modify" if self.material else "read",
+                   "outcome": outcome, "status": status, "latency_ms": round((time.time() - started) * 1000, 1)}
+        if getattr(self._tools.get(name), "record_payload", True) is False:
+            self._trajectory.append(details)
+            return
         args = {k: (v if len(str(v)) <= 200 else str(v)[:200]) for k, v in dict(payload).items()
                 if isinstance(v, (str, int, float, bool)) or v is None}
-        self._trajectory.append({'kind': 'tool', 'tool': name, 'access': 'modify' if self.material else 'read',
-                                 'args': args, 'payload_sha256': hashlib.sha256(json.dumps(
-                                     dict(payload), sort_keys=True, default=str).encode()).hexdigest()[:16],
-                                 'outcome': outcome, 'status': status,
-                                 'latency_ms': round((time.time() - started) * 1000, 1)})
+        details.update(args=args, payload_sha256=hashlib.sha256(json.dumps(
+            dict(payload), sort_keys=True, default=str).encode()).hexdigest()[:16])
+        self._trajectory.append(details)
 
     @contextmanager
     def _attempt(self, name, payload):

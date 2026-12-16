@@ -1,13 +1,17 @@
 """Versioned business capability declarations for trusted applications."""
+import asyncio
 import json
 import re
 from collections.abc import Callable, Iterable, Mapping
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Literal
 
 from pydantic import BaseModel, ValidationError
 
+from .adaptive import BudgetExceeded, TurnBudget
+from .core import AdmissionTimeout, BulkheadFullError, CircuitOpenError, Deadline, DeadlineExceeded, PhysicalOutcome
 from .identity import Identity
 
 Risk = Literal["read", "compute", "proposal", "material"]
@@ -122,6 +126,7 @@ class ImplementationBinding:
     authorize: Authorization = field(repr=False)
     required_features: frozenset[str] = frozenset()
     regions: frozenset[str] = frozenset()
+    cost_micros: int | None = None
 
     def __post_init__(self):
         _check_key(self.implementation_id, self.version)
@@ -138,6 +143,8 @@ class ImplementationBinding:
             raise ValueError("invalid implementation risk")
         if type(self.priority) is not int or self.priority < 0:
             raise ValueError("expected a nonnegative integer priority")
+        if self.cost_micros is not None and (type(self.cost_micros) is not int or self.cost_micros < 0):
+            raise ValueError("expected a nonnegative cost bound")
         if not callable(self.handler) or not callable(self.authorize):
             raise ValueError("a trusted handler and authorization callable are required")
         object.__setattr__(self, "contract_versions", versions)
@@ -239,3 +246,121 @@ class CapabilityRegistry:
             raise TypeError("expected a capability request")
         spec = self.get(request.capability_id, request.version)
         return spec, _validate(spec.input_schema, request._payload)
+
+
+class CapabilityReadUnavailable(Exception):
+    """A trusted adapter reports a replay-safe transient failure."""
+
+
+class CapabilityReadTool:
+    """One logical capability exposed through the existing ReadAccess boundary."""
+
+    material = False
+    record_payload = False
+
+    def __init__(self, registry: CapabilityRegistry, capability_id: str, version: int, *,
+                 identity: Identity, granted_implementations: set[str] | frozenset[str],
+                 features: Iterable[str] = (), region: str | None = None,
+                 pinned_implementation: str | None = None, healthy: Callable | None = None,
+                 max_attempts: int = 1, budget: TurnBudget | None = None, depth: int = 1):
+        if not isinstance(identity, Identity) or not all(
+            type(value) is str and value.strip() for value in (identity.tenant_id, identity.subject)
+        ):
+            raise ValueError("verified tenant and actor required")
+        if not isinstance(granted_implementations, (set, frozenset)):
+            raise ValueError("explicit implementation grants required")
+        if type(max_attempts) is not int or not 1 <= max_attempts <= 8:
+            raise ValueError("expected an attempt limit between 1 and 8")
+        if type(depth) is not int or depth < 1:
+            raise ValueError("expected a positive depth")
+        if healthy is not None and not callable(healthy):
+            raise ValueError("expected a trusted health predicate")
+        if budget is not None and not isinstance(budget, TurnBudget):
+            raise ValueError("expected an E2A turn budget")
+
+        self._spec = registry.get(capability_id, version)
+        if self._spec.risk == "material":
+            raise ValueError("material capabilities must use governed workflow dispatch")
+        self._identity = Identity(identity.tenant_id, identity.subject, list(identity.roles), identity.issuer)
+        self._healthy, self._max_attempts = healthy, max_attempts
+        self._budget, self._depth = budget, depth
+        available_features = frozenset(features)
+        self._candidates = tuple(
+            binding for binding in self._spec.implementations
+            if binding.implementation_id in granted_implementations
+            and (pinned_implementation is None or binding.implementation_id == pinned_implementation)
+            and binding.required_features <= available_features
+            and (not binding.regions or region in binding.regions)
+        )
+        if budget is not None and any(binding.cost_micros is None for binding in self._candidates):
+            raise ValueError("budgeted candidates require an explicit cost bound")
+
+    def _result(self, status, ctx, attempts, *, binding=None, body=None):
+        result = dict(status=status, physical_success=status == "COMPLETED",
+                      outcome=PhysicalOutcome.NOT_COMMITTED, correlation_id=ctx.correlation_id,
+                      capability_id=self._spec.capability_id, version=self._spec.version, attempts=attempts)
+        if binding is not None:
+            result.update(body=body, implementation_id=binding.implementation_id,
+                          implementation_version=binding.version)
+        return result
+
+    def _allows(self, authorize, args):
+        identity = self._identity
+        # Each gate receives detached data so incidental mutation never changes dispatch arguments.
+        return authorize(Identity(identity.tenant_id, identity.subject, list(identity.roles), identity.issuer),
+                         args.model_copy(deep=True)) is True
+
+    async def execute(self, payload, config=None, *, ctx, safe_to_retry=False):
+        if ctx.tenant_id != self._identity.tenant_id:
+            return self._result("DENIED", ctx, 0)
+        # Even direct invocations have a finite deadline. ReadAccess can further bound the await.
+        deadline = ctx.deadline or Deadline.after(float(ctx.setting("timeout", 5.0)))
+        if self._budget is not None and self._budget.deadline.remaining() < deadline.remaining():
+            deadline = self._budget.deadline
+        if deadline.expired():
+            return self._result("DEADLINE", ctx, 0)
+        try:
+            request = CapabilityRequest(self._spec.capability_id, self._spec.version, payload)
+            args = _validate(self._spec.input_schema, request._payload)
+        except ValueError:
+            return self._result("INVALID", ctx, 0)
+
+        attempts = 0
+        try:
+            if not self._allows(self._spec.authorize, args):
+                return self._result("DENIED", ctx, attempts)
+            for binding in self._candidates:
+                if not self._allows(binding.authorize, args):
+                    return self._result("DENIED", ctx, attempts)
+                if self._healthy is not None and self._healthy(binding) is not True:
+                    continue
+                deadline.check("capability dispatch")
+                try:
+                    reservation = (nullcontext() if self._budget is None else
+                                   self._budget.reserve("tool", depth=self._depth, cost_micros=binding.cost_micros))
+                    with reservation:
+                        deadline.check("capability dispatch")
+                        attempts += 1
+                        child_ctx = ctx.child(deadline=deadline, idempotency_key=None)
+                        output = await asyncio.wait_for(binding.handler(args, child_ctx), deadline.remaining())
+                except (CapabilityReadUnavailable, CircuitOpenError, BulkheadFullError, AdmissionTimeout):
+                    if self._spec.risk != "read" or not safe_to_retry or attempts >= self._max_attempts:
+                        return self._result("UNAVAILABLE", ctx, attempts)
+                    continue
+                deadline.check("capability output validation")
+                try:
+                    validated = self._spec.validate_output(output)
+                except ValueError:
+                    return self._result("INVALID_OUTPUT", ctx, attempts)
+                deadline.check("capability completion")
+                return self._result("COMPLETED", ctx, attempts, binding=binding,
+                                    body=validated.model_dump(mode="json"))
+        except BudgetExceeded:
+            return self._result("EXHAUSTED", ctx, attempts)
+        except PermissionError:
+            return self._result("DENIED", ctx, attempts)
+        except (DeadlineExceeded, asyncio.TimeoutError):
+            return self._result("DEADLINE", ctx, attempts)
+        except Exception:
+            return self._result("FAILED", ctx, attempts)
+        return self._result("UNAVAILABLE", ctx, attempts)
