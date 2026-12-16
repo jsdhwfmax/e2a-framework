@@ -100,7 +100,12 @@ class _PropagationMixin:
         svc = self._resolve_llm_service(config, **kwargs)
         kwargs.pop('llm_service', None)
         kwargs.setdefault('agent_name', getattr(self, 'agent_name', type(self).__name__))   # v1.6.1: telemetry
-        result = await svc.process_inference(messages, config, **kwargs)
+        from .agent_invocation import active_delegation
+        scope = active_delegation.get()
+        if scope is None:
+            result = await svc.process_inference(messages, config, **kwargs)
+        else:
+            result = await scope.infer(svc, messages, config, kwargs)
         if result.get('status') == 'FAILED':
             raise RuntimeError(f"LLM inference failed: {result.get('error')}")
         return result

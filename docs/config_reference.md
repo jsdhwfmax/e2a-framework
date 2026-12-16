@@ -81,6 +81,19 @@ Every config key and environment variable used by the E2A framework, grouped by 
 | approved_models | APPROVED_MODELS | [] | BaseRAGPipeline — embedding / reranker model allow-list |
 | approved_tools | APPROVED_TOOLS | [] | BaseToolService — tool_name must be listed |
 
+### Adaptive
+
+| Config key | Environment variable | Default | Used by |
+|---|---|---|---|
+| adaptive_model_calls | ADAPTIVE_MODEL_CALLS | 4 | Per-turn limit for model_calls |
+| adaptive_tool_calls | ADAPTIVE_TOOL_CALLS | 8 | Per-turn limit for tool_calls |
+| adaptive_tokens | ADAPTIVE_TOKENS | 8192 | Per-turn limit for tokens |
+| adaptive_cost_micros | ADAPTIVE_COST_MICROS | 100000 | Per-turn limit for cost_micros |
+| adaptive_seconds | ADAPTIVE_SECONDS | 30 | Per-turn limit for seconds |
+| adaptive_concurrency | ADAPTIVE_CONCURRENCY | 1 | Per-turn limit for concurrency |
+| adaptive_delegation_calls | ADAPTIVE_DELEGATION_CALLS | 8 | Per-turn limit for delegated specialist invocations |
+| adaptive_depth | ADAPTIVE_DEPTH | 6 | Per-turn limit for depth |
+
 ### Pipeline
 
 | Config key | Environment variable | Default | Used by |

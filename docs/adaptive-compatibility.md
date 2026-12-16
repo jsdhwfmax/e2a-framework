@@ -62,6 +62,7 @@ Share one `TurnBudget(config, deadline=ctx.deadline)` across planning, tool use 
 | adaptive_cost_micros | 100000 millionths of the configured billing currency |
 | adaptive_seconds | 30 |
 | adaptive_concurrency | 1 |
+| adaptive_delegation_calls | 8 |
 | adaptive_depth | 6 |
 
 These are provisional opt-in defaults. Resolve through the normal override, config, environment, profile and default order. The environment names are uppercase versions of the keys. The runtime must bind a price source and enforce the bounds it reserves.

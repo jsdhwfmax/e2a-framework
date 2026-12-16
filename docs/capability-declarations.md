@@ -133,3 +133,62 @@ deadline, cancellation, shared budget and bounded read failover. The legacy
 MCP-first tool selection remains available through its existing entry points.
 To roll back, remove the logical read registration and keep using the established
 handlers through their guarded paths.
+
+## Local specialist delegation
+
+A trusted application owns one bounded `LocalAgentExecutor(max_workers=...)`
+for its specialists and calls `close()` during shutdown from its owner thread.
+Bind a `LocalAgentDelegate` as a local agent implementation, supply the usual
+capability and implementation policies, and use a request-owned
+`CapabilityReadTool` with the existing `TurnBudget`. The worker pool refuses
+admission immediately when saturated. A nested worker must have a free worker
+slot. A delegation reservation increments the delegation count and charges
+its configured cost without holding the leaf I/O concurrency slot.
+
+```python
+from e2a import ImplementationBinding, LocalAgentDelegate, LocalAgentExecutor
+
+executor = LocalAgentExecutor(max_workers=2)
+specialist = LocalAgentDelegate(
+    executor, factory=make_read_only_agent, project=project_verified_response,
+    config={"tools": approved_logical_reads}, granted_tools=delegated_read_names,
+)
+binding = ImplementationBinding(
+    implementation_id="finance.local_specialist", version=1, contract_versions=(1,),
+    kind="agent", transport="local", risk="read", priority=0, handler=specialist,
+    authorize=may_view_record, cost_micros=0,
+)
+```
+
+The factory creates a fresh trusted `BaseAgent`. Its hooks receive fresh state
+with validated business arguments under `state["arguments"]`. It may use
+`io_read` for explicitly delegated logical tools. The child inherits tenant,
+correlation, a shorter-or-equal deadline and a trace linking its execution
+to the parent. It has no parent effect key, resource handles or mutable parent
+state. The configured tool set is intersected with ancestor delegation grants,
+the agent allowlist and applicable governance checks. The typed capability
+boundary returns only the projection of the child response. Treat that response
+as untrusted evidence.
+
+The worker retains its slot through cancellation until it actually exits.
+Cancellation and budget checks block further governed child I/O, and all
+model and tool calls keep the inherited deadline. Trusted specialist hooks
+still need to finish promptly and must use framework I/O. Python threads do
+not enforce a sandbox for untrusted specialist code. The active binding path
+refuses cycles, and the shared ledger limits delegation depth and total
+invocations. A later sequential call may use the same binding.
+
+For an LLM-backed specialist, supply a `SpecialistModelBudget` and a trusted
+bounded E2A model service. The standard model bridge reserves from the same
+ledger before inference, requests an explicit output cap, suppresses framework
+retries and alternative model routes, and rejects missing or excessive
+provider token usage. The provider binding must honor these limits, including
+disabling any independent retries that the framework cannot account for.
+Opaque managed runtimes and remote delegation remain outside this scope.
+Deterministic specialists use zero model calls. Material operations continue
+through BaseWorkflow.
+
+Run `python -m pytest -q tests/test_agent_invocation.py` to check nested local
+work, single-permit inference, missing usage, depth and worker admission,
+transitive scope, cycles and cancelled worker cleanup. Roll back by removing
+local specialist bindings and retaining the previous governed direct reads.
