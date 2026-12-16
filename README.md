@@ -65,6 +65,7 @@ released pins, scope and lifecycle requirements.
 
 | e2a-framework | a2c-framework | capability-oriented-dsa |
 |---|---|---|
+| `v1.14.0` (evaluated prepared responses) | `v1.8.1` | No DSA change |
 | `v1.13.0` ([Firestore conversations](adapters/README.md#firestore-conversation-history)) | No new generator required | No DSA change |
 | `v1.12.0` (Python conversation, routing and adaptive budget contracts) | No new generator required | No DSA change |
 | `v1.11.0` (Cloud Run IAM as the identity at ingress and between services: `gcp_cloud_run`, `identity_subject_roles`, preset `google_id_token`, outbound `gcp_id_token`; ran live on Google Cloud on 25 November 2026, see the changelog) | `v1.6.x` (a generated project pins its own E2A tag) | `v0.3.x` |
