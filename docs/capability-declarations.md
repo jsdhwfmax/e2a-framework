@@ -166,7 +166,8 @@ with validated business arguments under `state["arguments"]`. It may use
 correlation, a shorter-or-equal deadline and a trace linking its execution
 to the parent. It has no parent effect key, resource handles or mutable parent
 state. The configured tool set is intersected with ancestor delegation grants,
-the agent allowlist and applicable governance checks. The typed capability
+the agent allowlist and applicable governance checks. A nested delegate must
+receive the same bound tool for any inherited name. The typed capability
 boundary returns only the projection of the child response. Treat that response
 as untrusted evidence.
 

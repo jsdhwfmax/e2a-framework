@@ -2,6 +2,7 @@
 import asyncio
 import json
 import math
+from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar, copy_context
 from dataclasses import dataclass
@@ -80,7 +81,7 @@ class _DelegationScope:
     context: RequestContext
     budget: TurnBudget
     path: tuple
-    tools: frozenset[str]
+    tools: Mapping[str, object]
     cancellations: tuple[Event, ...]
     model: SpecialistModelBudget | None
     depth: int
@@ -165,7 +166,10 @@ class LocalAgentDelegate:
         path = parent.path if parent is not None else ()
         if binding_key in path:
             raise ToolDenied("recursive specialist delegation")
-        grants = self._grants if parent is None else self._grants & parent.tools
+        tools = MappingProxyType({
+            name: tool for name, tool in self._tools.items()
+            if name in self._grants and (parent is None or parent.tools.get(name) is tool)
+        })
         cancelled = Event()
         execution_id = str(uuid4())
         trace = {"execution_id": execution_id}
@@ -174,7 +178,7 @@ class LocalAgentDelegate:
         child = ctx.child(idempotency_key=None, trace=MappingProxyType(trace),
                           settings=MappingProxyType({"timeout": ctx.setting("timeout", 5.0), "retries": 0}))
 
-        scope = _DelegationScope(identity, child, budget, (*path, binding_key), grants,
+        scope = _DelegationScope(identity, child, budget, (*path, binding_key), tools,
                                  (*(parent.cancellations if parent else ()), cancelled), self._model,
                                  parent.depth + 1 if parent else depth)
         scope.check()
@@ -207,8 +211,7 @@ class LocalAgentDelegate:
 
         config = scoped_config(dict(self._config), getattr(agent, "agent_name", type(agent).__name__), ctx.tenant_id)
         config["tools"] = {
-            name: tool for name, tool in self._tools.items()
-            if name in scope.tools and type(tool) is CapabilityReadTool
+            name: tool for name, tool in scope.tools.items() if type(tool) is CapabilityReadTool
         }
         config["resources"] = {}
         declared = getattr(agent, "allowed_tools", None)

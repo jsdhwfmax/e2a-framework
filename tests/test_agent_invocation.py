@@ -183,8 +183,15 @@ def test_refuses_direct_and_transitive_escalation(pool):
             result = io_read.call("intermediate", state["arguments"])
             assert result["status"] == "FAILED"
 
-    outer = LocalAgentDelegate(pool, Outer, lambda response: response,
-                               config={"tools": {"intermediate": intermediate}}, granted_tools={"intermediate"})
+    async def granted(args, ctx):
+        return {"value": "different resource"}
+
+    parent_tool = read_tool("permitted", granted)
+    outer = LocalAgentDelegate(
+        pool, Outer, lambda response: response,
+        config={"tools": {"intermediate": intermediate, "nested": parent_tool}},
+        granted_tools={"intermediate", "nested"},
+    )
     assert access(read_tool("outer", outer, TurnBudget())).call("go", ARGS)["body"] == {"value": "isolated"}
 
 
