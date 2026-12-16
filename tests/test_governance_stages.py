@@ -176,3 +176,88 @@ def test_screening_runs_before_prepare_and_approval_after_it():
     assert Agent.seen == ["mail [EMAIL]"]                                          # screened, then prepared
     done = Agent().run({"tenant_id": "t1", "query": "go", "approval_granted": True}, cfg)
     assert done["response"] == {"text": "done", "amount": 500}                     # a deterministic response
+
+
+def test_prepared_answer_uses_normal_evaluation_and_redaction_without_inference():
+    from e2a import PreparedResponse
+
+    class PreparedAgent(BaseAgent):
+        evaluated = 0
+
+        def _prepare(self, state, ctx, io_read):
+            state["cumulative_tokens_used"] = 12
+
+        def _build_messages(self, state, ctx):
+            return PreparedResponse("card 4111 1111 1111 1111", refused=state.get("refused", False))
+
+        def _evaluate_output(self, response, state, ctx):
+            self.evaluated += 1
+            return float(not state.get("reject"))
+
+        def _fallback(self, state, ctx):
+            return {"text": "fallback"}
+
+    model = SimulatedLLMService(default_response="Unexpected second inference")
+    config = {"governance_engine": Engine(), "llm_service": model}
+    agent = PreparedAgent()
+    accepted = agent.run({"query": "Show the result"}, config)
+    assert accepted["evaluation"] == "ACCEPTED"
+    assert "[CARD]" in accepted["response"]["text"]
+    assert accepted["cumulative_tokens_used"] == 12
+    for inputs in ({"reject": True}, {"refused": True}):
+        outcome = agent.run({"query": "Show the result", **inputs}, config)
+        assert outcome["evaluation"] == "FALLBACK"
+        assert outcome["response"]["text"] == "fallback"
+        assert outcome["cumulative_tokens_used"] == 12
+    expired = agent.run({"query": "Show the result"}, {},
+                        ctx=RequestContext.begin(tenant_id="t1", deadline=-1))
+    assert expired["evaluation"] == "FALLBACK"
+    assert expired["model_refusal"]["reason"] == "deadline"
+    assert agent.evaluated == 2
+    assert model.usage_summary()["calls"] == 0
+
+
+
+def test_prepared_answer_expires_during_evaluation():
+    from e2a import Deadline, PreparedResponse
+
+    class ControlledDeadline(Deadline):
+        elapsed = False
+
+        def expired(self):
+            return self.elapsed
+
+    class PreparedAgent(BaseAgent):
+        def _build_messages(self, state, ctx):
+            return PreparedResponse("candidate")
+
+        def _evaluate_output(self, response, state, ctx):
+            ctx.deadline.elapsed = True
+            return 1.0
+
+        def _fallback(self, state, ctx):
+            return {"text": "fallback"}
+
+    ctx = RequestContext.begin(tenant_id="t1", deadline=ControlledDeadline.after(10))
+    result = PreparedAgent().run({"query": "test"}, {}, ctx=ctx)
+    assert result["evaluation"] == "FALLBACK"
+    assert not result["eval_outcome"]["passed"]
+    assert result["response"]["text"] == "fallback"
+
+
+def test_prepared_answer_cannot_reach_material_act():
+    from e2a import PreparedResponse
+
+    class MaterialAgent(BaseAgent):
+        acted = False
+
+        def _build_messages(self, state, ctx):
+            return PreparedResponse("prepared")
+
+        def _act(self, state, ctx, io_modify):
+            self.acted = True
+
+    agent = MaterialAgent()
+    result = agent.run({"query": "test"}, {})
+    assert result["failure"]["error"] == "ValueError"
+    assert not agent.acted

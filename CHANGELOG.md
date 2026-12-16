@@ -2,6 +2,10 @@
 
 All notable changes to the E2A framework documents and reference code.
 
+## Unreleased • Python core v1.14.0 candidate
+
+- Let read-only agents explicitly submit prepared text for normal evaluation without starting a second inference.
+
 ## v1.13.0 • Python core and adapters
 
 - Add optional versioned Firestore conversation history with participant checks, fixed retention and atomic chunk writes.

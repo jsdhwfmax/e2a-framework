@@ -31,6 +31,22 @@ from .governance import BaseGovernanceFramework
 # BaseAgent
 # ==================================================
  
+@dataclass(frozen=True)
+class PreparedResponse:
+    """Text from governed preparation whose inference usage is already charged.
+
+    A trusted read-only agent can return this from _build_messages to request
+    normal evaluation and redaction without another inference call.
+    """
+
+    text: str
+    refused: bool = False
+
+    def __post_init__(self):
+        if type(self.text) is not str or type(self.refused) is not bool:
+            raise TypeError("Prepared response requires text and a boolean refusal flag")
+
+
 class BaseAgent(ABC, _PropagationMixin):
 
     def __init_subclass__(cls, **kwargs):
@@ -52,7 +68,7 @@ class BaseAgent(ABC, _PropagationMixin):
         parameters it declares, from those its step offers:
           _prepare(state, ctx, io_read, messages)                  read facts; no side effects
           _apply_policy(state, ctx, io_read, messages, failed_keys) the agent's own authorization
-          _build_messages(state, ctx)                               None = no model step
+          _build_messages(state, ctx)          None, model messages or PreparedResponse
           _evaluate_output(response, state, ctx, messages)          confidence
           _fallback(state, ctx, messages)                           response below min_confidence
           _act(state, ctx, io_modify, messages, failed_keys)        material effects -> outcomes
@@ -117,9 +133,19 @@ class BaseAgent(ABC, _PropagationMixin):
                           state=state, ctx=ctx)
             accepted, response = True, None
             if prompt is not None:
-                response = self._infer(prompt, config, **common, **kwargs)
-                tokens_used = self.__track_usage(prompt, response, config, **kwargs)
-                state['cumulative_tokens_used'] = state.get('cumulative_tokens_used', 0) + tokens_used
+                if isinstance(prompt, PreparedResponse):
+                    if type(self)._act is not BaseAgent._act or type(self)._confirm is not BaseAgent._confirm:
+                        raise ValueError('Prepared responses require a read-only agent')
+                    response = {'text': prompt.text, 'status': 'SUCCESS'}
+                    expired = ctx.expired()
+                    if prompt.refused or expired:
+                        response = {'text': '', 'status': 'REFUSED',
+                                    'refusal': {'reason': 'deadline' if expired else 'prepared refusal'}}
+                    messages.info('evaluate_prepared_response')
+                else:
+                    response = self._infer(prompt, config, **common, **kwargs)
+                    tokens_used = self.__track_usage(prompt, response, config, **kwargs)
+                    state['cumulative_tokens_used'] = state.get('cumulative_tokens_used', 0) + tokens_used
                 refused = isinstance(response, dict) and response.get('status') == 'REFUSED'
                 if refused:                  # v1.6.0: a model refusal goes straight to the fallback
                     state['model_refusal'] = response.get('refusal') or {}
@@ -129,6 +155,11 @@ class BaseAgent(ABC, _PropagationMixin):
                     '_evaluate_output', 'evaluate_output', (response, state, config),
                     dict(common, **kwargs), response=response, state=state, ctx=ctx, messages=messages),
                     threshold, name)
+                if isinstance(prompt, PreparedResponse) and not refused and ctx.expired():
+                    refused = True
+                    evaluated = as_outcome(0.0, threshold, name)
+                    evaluated.passed = False
+                    evaluated.reason = 'deadline expired during evaluation'
                 if refused and not evaluated.reason:
                     evaluated.reason = 'model refusal'
                 confidence = evaluated.score
