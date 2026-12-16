@@ -2,7 +2,15 @@
 
 All notable changes to the E2A framework documents and reference code.
 
-## Unreleased • Python core v1.14.0 candidate
+## v1.15.0 • Python core capability resolution and local delegation
+
+- Define trusted versioned business capabilities and strict input and output checks.
+- Resolve governed reads through local, REST and MCP bindings with bounded failover.
+- Delegate to read-only local specialists using the existing BaseAgent lifecycle,
+  request deadline and turn ledger. Add a distinct per-turn delegation limit.
+- Keep the existing workflow ownership of material effects. [Migration and rollback](docs/capability-declarations.md).
+
+## v1.14.0 • Python core
 
 - Let read-only agents explicitly submit prepared text for normal evaluation without starting a second inference.
 

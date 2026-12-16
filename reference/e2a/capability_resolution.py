@@ -13,6 +13,7 @@ from pydantic import BaseModel, ValidationError
 from .adaptive import BudgetExceeded, TurnBudget
 from .core import AdmissionTimeout, BulkheadFullError, CircuitOpenError, Deadline, DeadlineExceeded, PhysicalOutcome
 from .identity import Identity
+from .agent_invocation import LocalAgentDelegate, _LocalInvocation, active_delegation
 
 Risk = Literal["read", "compute", "proposal", "material"]
 ExecutionKind = Literal["service", "agent", "adaptive", "rag", "workflow", "managed_agent"]
@@ -145,6 +146,10 @@ class ImplementationBinding:
             raise ValueError("expected a nonnegative integer priority")
         if self.cost_micros is not None and (type(self.cost_micros) is not int or self.cost_micros < 0):
             raise ValueError("expected a nonnegative cost bound")
+        if isinstance(self.handler, LocalAgentDelegate) and (
+            self.kind != "agent" or self.transport != "local" or self.risk == "material"
+        ):
+            raise ValueError("local delegates require a read-only in-process agent binding")
         if not callable(self.handler) or not callable(self.authorize):
             raise ValueError("a trusted handler and authorization callable are required")
         object.__setattr__(self, "contract_versions", versions)
@@ -311,12 +316,26 @@ class CapabilityReadTool:
                          args.model_copy(deep=True)) is True
 
     async def execute(self, payload, config=None, *, ctx, safe_to_retry=False):
-        if ctx.tenant_id != self._identity.tenant_id:
+        scope = active_delegation.get()
+        if ctx.tenant_id != self._identity.tenant_id or (scope is not None and (
+            self._identity != scope.identity or ctx.correlation_id != scope.context.correlation_id
+            or (self._budget is not None and self._budget is not scope.budget)
+        )):
             return self._result("DENIED", ctx, 0)
         # Even direct invocations have a finite deadline. ReadAccess can further bound the await.
         deadline = ctx.deadline or Deadline.after(float(ctx.setting("timeout", 5.0)))
-        if self._budget is not None and self._budget.deadline.remaining() < deadline.remaining():
-            deadline = self._budget.deadline
+        budget = scope.budget if scope is not None else self._budget
+        depth = scope.depth if scope is not None else self._depth
+        if budget is not None and budget.deadline.remaining() < deadline.remaining():
+            deadline = budget.deadline
+        if scope is not None:
+            try:
+                scope.check()
+            except DeadlineExceeded:
+                return self._result("DEADLINE", ctx, 0)
+            if scope.context.deadline.remaining() < deadline.remaining():
+                deadline = scope.context.deadline
+            ctx = scope.context.child(deadline=deadline)
         if deadline.expired():
             return self._result("DEADLINE", ctx, 0)
         try:
@@ -330,19 +349,33 @@ class CapabilityReadTool:
             if not self._allows(self._spec.authorize, args):
                 return self._result("DENIED", ctx, attempts)
             for binding in self._candidates:
+                if scope is not None and binding.kind in ("workflow", "managed_agent", "adaptive"):
+                    continue
                 if not self._allows(binding.authorize, args):
                     return self._result("DENIED", ctx, attempts)
                 if self._healthy is not None and self._healthy(binding) is not True:
                     continue
                 deadline.check("capability dispatch")
+                if scope is not None:
+                    scope.check()
                 try:
-                    reservation = (nullcontext() if self._budget is None else
-                                   self._budget.reserve("tool", depth=self._depth, cost_micros=binding.cost_micros))
-                    with reservation:
-                        deadline.check("capability dispatch")
-                        attempts += 1
+                    if isinstance(binding.handler, LocalAgentDelegate):
+                        key = (self._spec.capability_id, binding.implementation_id)
                         child_ctx = ctx.child(deadline=deadline, idempotency_key=None)
-                        output = await asyncio.wait_for(binding.handler(args, child_ctx), deadline.remaining())
+                        attempts += 1
+                        invocation = _LocalInvocation(self._identity, budget, key, binding.cost_micros, depth)
+                        output = await asyncio.wait_for(
+                            binding.handler(args, child_ctx, invocation=invocation), deadline.remaining())
+                    else:
+                        if budget is not None and binding.cost_micros is None:
+                            raise BudgetExceeded("missing capability cost bound")
+                        reservation = (nullcontext() if budget is None else
+                                       budget.reserve("tool", depth=depth, cost_micros=binding.cost_micros))
+                        with reservation:
+                            deadline.check("capability dispatch")
+                            attempts += 1
+                            child_ctx = ctx.child(deadline=deadline, idempotency_key=None)
+                            output = await asyncio.wait_for(binding.handler(args, child_ctx), deadline.remaining())
                 except (CapabilityReadUnavailable, CircuitOpenError, BulkheadFullError, AdmissionTimeout):
                     if self._spec.risk != "read" or not safe_to_retry or attempts >= self._max_attempts:
                         return self._result("UNAVAILABLE", ctx, attempts)

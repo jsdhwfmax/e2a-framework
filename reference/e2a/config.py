@@ -118,6 +118,8 @@ E2A_CONFIG: Dict[str, ConfigKey] = {c.key: c for c in [
     _k('adaptive_cost_micros', 'ADAPTIVE_COST_MICROS', 100000, int, 'Adaptive', 'Per-turn limit for cost_micros'),
     _k('adaptive_seconds', 'ADAPTIVE_SECONDS', 30, int, 'Adaptive', 'Per-turn limit for seconds'),
     _k('adaptive_concurrency', 'ADAPTIVE_CONCURRENCY', 1, int, 'Adaptive', 'Per-turn limit for concurrency'),
+    _k('adaptive_delegation_calls', 'ADAPTIVE_DELEGATION_CALLS', 8, int, 'Adaptive',
+       'Per-turn limit for delegated specialist invocations'),
     _k('adaptive_depth', 'ADAPTIVE_DEPTH', 6, int, 'Adaptive', 'Per-turn limit for depth'),
     _k('delegated_max_turns', 'DELEGATED_MAX_TURNS', 8, int, 'LLM service', 'v1.6.1: DelegatedRuntime — most tool round-trips in one managed session'),
     _k('artifact_matrix', 'E2A_ARTIFACT_MATRIX', [], _to_json_list, 'Pipeline', 'v1.6.1: BasePipeline — the images to build (empty: the default matrix)'),
