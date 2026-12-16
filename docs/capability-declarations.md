@@ -69,17 +69,67 @@ def validate_lookup(registry, record_id):
     ))
 ```
 
+## Governed read dispatch
+
+Instantiate `CapabilityReadTool` at the trusted request boundary with the
+verified identity, a registry snapshot and an explicit set of implementation
+grants. Install the instance in that request's `config['tools']`, or pass it
+through the existing `ReadAccess` constructor as shown below. The same adapter
+supports `call` and `acall`; inside an async hook use `await access.acall(...)`.
+
+```python
+from e2a import CapabilityReadTool, ReadAccess
+
+lookup = CapabilityReadTool(
+    registry, "finance.lookup", 1, identity=verified_identity,
+    granted_implementations=allowed_bindings, features=verified_features,
+    region=trusted_region,
+)
+access = ReadAccess(ctx, tools={"lookup": lookup}, allowed={"lookup"})
+result = access.call("lookup", {"record_id": "A123"})
+```
+
+The underlying implementation callable is asynchronous and takes the typed
+arguments and inherited request context. It returns a business-output mapping.
+For REST and MCP, bind a preconfigured service per dependency and use a
+trusted wrapper to translate arguments and project its result. Derive
+credentials and endpoints from trusted configuration. Project a body only
+after confirming the transport's success field. Denials must propagate as
+permission errors. Map a replay-safe transient result explicitly to
+`CapabilityReadUnavailable`. A business failure or lack of verified evidence
+must never be translated into successful output.
+
+Trusted grants, required features, region and an optional implementation pin
+restrict the sorted candidates. Capability authorization runs once. Each
+candidate must pass its own policy before health selection or invocation.
+A refusal stops selection. The default dispatch limit is one attempt.
+Applications may opt into up to eight attempts across equivalent read bindings.
+Each eligible binding is invoked at most once. Leave same-binding transport
+retry ownership with its adapter, and account for those retries when setting
+the request budget. Invalid output and unknown exceptions terminate selection.
+Cancellation propagates. The adapter never exposes raw transport errors.
+Existing workflow execution continues to own every material operation.
+
+The result uses the ordinary read envelope. `physical_success` reports a
+validated read and `outcome` is `NOT_COMMITTED`. Success includes the projected
+`body` and capability and implementation versions. Failures distinguish
+`DENIED`, `INVALID`, `UNAVAILABLE`, `EXHAUSTED`, `DEADLINE`,
+`INVALID_OUTPUT` and `FAILED`. Only trusted consumers should see binding IDs.
+Apply a separate projection before including any result in an adaptive prompt.
+The read trajectory keeps the status and elapsed time while omitting arguments.
+
+A caller can supply an existing `TurnBudget` with the invocation depth. Each
+actual dispatch reserves one tool call and the binding's explicit cost bound.
+Set a binding cost to zero only for a known zero-cost read. The adapter uses the
+earlier request and budget deadlines. Callers that supply the ledger must assign
+tool-call accounting to this boundary for those invocations.
+
 ## Migration and verification
 
-C1 validates declarations and typed data. C2 provides governed selection,
-authorization and execution. Continue to use the existing `ReadAccess` and
-workflow paths for execution during the migration. Registry construction and
-validation call neither the handler nor the policy. The registry provides
-metadata to trusted code; access to metadata alone grants no right to execute.
-
-Run `python -m pytest -q tests/test_capability_resolution.py`. The tests cover
-strict inputs and outputs, forged control fields, oversized requests, mutable
-source collections, explicit versions, ordering, and material classification.
-Existing routing, transport and workflow contracts retain their prior behavior.
-To roll back a declaration-only adoption, remove the new startup registration
-and keep using the established handlers through their existing guarded paths.
+Run `python -m pytest -q tests/test_capability_resolution.py tests/test_governed_capability_resolution.py`.
+The tests cover strict input and output, reserved fields, explicit versions,
+local/REST/MCP parity, priority, eligibility, terminal denial, scoped access,
+deadline, cancellation, shared budget and bounded read failover. The legacy
+MCP-first tool selection remains available through its existing entry points.
+To roll back, remove the logical read registration and keep using the established
+handlers through their guarded paths.
