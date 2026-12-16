@@ -38,5 +38,6 @@ from .conversation import (Conversation, ConversationConflict, ConversationMessa
                               EvidenceRef, InMemoryConversationStore, WorkflowRef)
 from .provenance import ArgumentSource, SourceKind, operation_digest, verify_approval
 from .routing import IntentRouter, RouteBinding, RouteDecision
+from .capability_resolution import CapabilityRegistry, CapabilityRequest, CapabilitySpec, ImplementationBinding
 
 __version__ = "1.14.0"

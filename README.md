@@ -57,7 +57,9 @@ standard agent loop and existing workflow contracts. Adaptive output can propose
 an operation. A registered workflow validates the operation and owns execution.
 
 See the [adaptive compatibility guide](docs/adaptive-compatibility.md) for
-released pins, scope and lifecycle requirements.
+released pins, scope and lifecycle requirements. See the
+[business capability declarations](docs/capability-declarations.md) for the
+C1 registry and typed contract boundary.
 
 ### Compatibility
 
