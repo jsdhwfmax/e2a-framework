@@ -72,3 +72,19 @@ Use `InMemoryConversationStore(retention_seconds=ttl, redact=policy_redactor)` f
 Load the authorized snapshot and call `compare_and_append(identity, conversation_id, snapshot.version, message)` with a stable message ID. A conflict requires a fresh authorized read. The application must serialize whole turns or reserve them before dispatch. A message append does not commit a workflow. Retain the turn-to-claim association outside chat, recover partial failures by querying that claim, and never replan on approval resume. Check an adapter with `e2a.port_contract.check_conversation_store(make)` where make accepts a clock.
 
 Compute `operation_digest` from the verified requester, registered operation, authoritative revision and complete sourced arguments. Use canonical minor units and include currency. Store the digest in a trusted immutable approval checkpoint. A digest alone grants no authority. Require independent approval, entitlement and quorum through the existing workflow. On resume call `verify_approval` with the original requester and a trusted current-state and per-source permission predicate. Reject changes, stale or future observations, and missing authorization. Condition the actual write on the same revision. Keep the existing stable effect key and physical readback. Neither conversation history nor a model response confirms a write.
+
+## Prepared response evaluation
+
+The Python core v1.14.0 candidate adds `PreparedResponse` for trusted
+read-only subclasses of `BaseAgent`. A subclass may return the marker from
+`_build_messages` after a governed, bounded preparation step produced the
+text and accounted for its inference usage. Only text and a refusal flag
+are accepted. The lifecycle runs the normal evaluation, fallback and egress
+redaction with no additional inference or token charge. A refused or expired
+result goes directly to fallback. Agents with custom action or confirmation
+hooks must use the existing path.
+
+This is an additive core contract. Existing message lists still use inference
+and `None` still selects deterministic execution. Keep the current synthesis
+path until a released core pin is available and paired tests demonstrate that
+reuse preserves grounding, refusal handling and redaction.

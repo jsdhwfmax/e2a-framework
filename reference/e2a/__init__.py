@@ -9,7 +9,7 @@ from .observability import BaseObservability
 from .governance import BaseGovernanceFramework
 from .validation import ValidationResult, BaseValidationService, OrderOpsValidationService
 from .llm import DLP_MARKER, REASONING_EFFORTS, BaseLLMAgentService, StructuredOutputInvalid, StructuredOutputUnsupported
-from .agents import BaseAgent, LLMOnlyAgent
+from .agents import BaseAgent, LLMOnlyAgent, PreparedResponse
 from .workflows import BaseWorkflow, ResumeRefused, Route, Step, Steps
 from .rag import BaseRAGPipeline, BaseIndexingPipeline, BaseEmbeddingModel, BaseVectorIndex, BaseReranker, RAGPipeline, check_dimensions
 from .tools import BaseToolService, RestToolService, MCPToolService, BaseMCPServer
@@ -39,4 +39,4 @@ from .conversation import (Conversation, ConversationConflict, ConversationMessa
 from .provenance import ArgumentSource, SourceKind, operation_digest, verify_approval
 from .routing import IntentRouter, RouteBinding, RouteDecision
 
-__version__ = "1.13.0"
+__version__ = "1.14.0"
