@@ -4,14 +4,15 @@ V1.12.0 introduced opt-in contracts to E2A. The fixed agent and workflow paths r
 
 ## Compatibility and rollout
 
-| Component | Baseline | Candidate and gate |
-|---|---|---|
-| Python core | 1.11.0 | v1.12.0 introduced these contracts. v1.13.0 supplies the Firestore adapter. Use the compatible released set for each consumer. |
-| e2a-adapters | 1.11.0, core >=1.7,<2 | No adapter API change. Run the emulator suites before relying on backend parity. |
-| Managed providers | Requires the core and adapter Git sources at v1.11.0 | An install with the local 1.12.0 core conflicts. Align explicit source pins and verify the combined extras in a separate compatibility release before upgrading these consumers. |
-| Assistant, audit, reconciliation, O2C | E2A v1.11.0 | Test code compatibility separately from installation. Change consumer manifests and regenerate locks only after a compatible tagged set exists. |
-| A2C | Main selects v1.9.1 | Retain current generator pair. The hub sample explicitly requests v1.2.0 and fails with A2C main. |
-| Java | Existing tagged versions | Unchanged. |
+| Consumer | Verified released pins |
+|---|---|
+| Python adaptive engine | E2A v1.14.0 and optional orchestration v0.2.0. The core remains vendor-neutral. |
+| Cloud adapters and managed providers | Use the E2A v1.14.0 source for the core and adapters subdirectory with managed providers v0.2.4. The package version of the adapter wheel can differ from the source tag. |
+| Finance Assistant | Its lock aligns the E2A core and Firestore adapters with orchestration v0.2.0 and optional managed providers v0.2.4. |
+| A2C v1.8.1 | The host and adaptive scaffolds use E2A v1.14.0. Interactive mode and generated adaptive projects pin orchestration v0.2.0. |
+| O2C, reconciliation and settlement audit | These consumers retain their verified E2A v1.11.0 sources. Java and DSA pins have no adaptive dependency. |
+
+Verify the actual consumer lock and run clean installation, emulator tests where applicable, and strict conformance before changing its pins.
 
 Roll back by disabling the consumer opt-in and restoring its previous release pins. Preserve existing claims, approvals, conversation data and recorded outcomes. Resolve unknown writes through readback under the original key.
 
@@ -75,7 +76,7 @@ Compute `operation_digest` from the verified requester, registered operation, au
 
 ## Prepared response evaluation
 
-The Python core v1.14.0 candidate adds `PreparedResponse` for trusted
+The Python core v1.14.0 release adds `PreparedResponse` for trusted
 read-only subclasses of `BaseAgent`. A subclass may return the marker from
 `_build_messages` after a governed, bounded preparation step produced the
 text and accounted for its inference usage. Only text and a refusal flag
@@ -85,6 +86,6 @@ result goes directly to fallback. Agents with custom action or confirmation
 hooks must use the existing path.
 
 This is an additive core contract. Existing message lists still use inference
-and `None` still selects deterministic execution. Keep the current synthesis
-path until a released core pin is available and paired tests demonstrate that
-reuse preserves grounding, refusal handling and redaction.
+and `None` still selects deterministic execution. Orchestration v0.2.0 exposes opt-in reuse and tests grounding, refusal handling
+and redaction with offline fixtures. Keep the default synthesis path for
+consumers that have not validated reuse.
