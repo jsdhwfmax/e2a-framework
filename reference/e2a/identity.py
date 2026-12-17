@@ -134,3 +134,10 @@ def require_roles(identity: Identity, *roles: str) -> Identity:
     if missing:
         raise IdentityRefused(f"the caller lacks the role(s) {', '.join(missing)}", 'identity')
     return identity
+
+
+def _principal(identity):
+    if not isinstance(identity, Identity) or not all(
+            type(v) is str and v.strip() for v in (identity.tenant_id, identity.subject)):
+        raise PermissionError('verified tenant and actor required')
+    return identity.tenant_id, identity.subject

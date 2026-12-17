@@ -8,8 +8,7 @@ import math
 import time
 from typing import Callable, Mapping
 
-from .identity import Identity
-from .routing import _principal
+from .identity import Identity, _principal
 
 
 class SourceKind(str, Enum):

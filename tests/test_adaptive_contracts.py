@@ -14,7 +14,7 @@ def test_registry():
     decision = e2a.RouteDecision('lookup', {'id': 1}, 'direct', confidence=1)
     binding = e2a.RouteBinding('direct', 'read', {'id': int},
                                lambda who, args: who == USER and args['id'] == 1,
-                               lambda who, args: called.append(args['id']))
+                               lambda who, args: called.append(args['id']), min_confidence=0.5)
     router = e2a.IntentRouter({'lookup': binding}, lambda text: decision if text else None,
                               lambda text: called.append('inference'))
     assert router.route('', explicit=decision) is decision
@@ -179,3 +179,12 @@ def test_approval_clock_skew_is_opt_in_and_future_only(monkeypatch):
     for invalid in (True, -0.01, 5.01, float("nan"), float("inf"), "2"):
         with pytest.raises(ValueError, match="tolerance"):
             verify(100, future_skew_seconds=invalid)
+
+
+@pytest.mark.parametrize("floor", [None, 0])
+def test_classifier_requires_positive_route_floor(floor):
+    binding = e2a.RouteBinding("direct", "read", {}, lambda *_: True, lambda *_: None,
+                               min_confidence=floor)
+    with pytest.raises(ValueError, match="positive confidence floor"):
+        e2a.IntentRouter({"lookup": binding}, lambda _: None, lambda _: None)
+    e2a.IntentRouter({"lookup": binding}, lambda _: None)

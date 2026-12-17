@@ -5,8 +5,7 @@ from threading import Lock
 from time import monotonic
 from typing import Callable, Protocol
 
-from .identity import Identity
-from .routing import _principal
+from .identity import Identity, _principal
 
 
 class ConversationConflict(Exception):
