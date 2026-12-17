@@ -61,6 +61,11 @@ released pins, scope and lifecycle requirements. See the
 [business capability declarations](docs/capability-declarations.md) for the
 C1 registry and typed contract boundary.
 
+### Managed-first decisions and abstraction restraint
+
+Use existing services and domain controls where they meet the requirements. The [finance case study](docs/architecture-journey/05-managed-service-composition-case-study.md) compares four deployment choices, and the [abstraction review](docs/architecture-journey/06-abstraction-restraint-and-design-tradeoffs.md) identifies when to simplify.
+
+
 ### Compatibility
 
 [Adaptive contracts and migration guide](docs/adaptive-compatibility.md) covers opt-in async access, routing, versioned history, approval evidence and turn limits.

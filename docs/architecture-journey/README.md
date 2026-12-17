@@ -16,6 +16,8 @@ This series is the reasoning behind the framework. The code, tests and cloud dri
 | 2 | [From deterministic to probabilistic](02-deterministic-to-probabilistic.md) | What an LLM-driven consumer changes, and what must stay deterministic. |
 | 3 | [The journey: spikes, frameworks, completed projects](03-journey.md) | How the framework emerged, what was rebuilt on it, and what is and is not validated. |
 | 4 | [Production engineering transferability](04-production-engineering-transferability.md) | The operational side: background jobs, asynchronous decoupling, scheduling, capacity, concurrency, recovery. Where each carries over, where it stops, and whether it is implemented here. |
+| 5 | [Managed-service finance case study](05-managed-service-composition-case-study.md) | Compare managed and custom options while keeping material authority in finance. |
+| 6 | [Abstraction restraint](06-abstraction-restraint-and-design-tradeoffs.md) | Identify when shared contracts pay for their cost and when to simplify. |
 
 ## Scope and honesty
 
