@@ -50,8 +50,15 @@ def operation_digest(identity: Identity, operation: str, revision: str,
 
 def verify_approval(approved_digest: str, identity: Identity, operation: str, revision: str,
                     arguments: Mapping[str, ArgumentSource], *, max_age: float,
-                    current: Callable[[Identity, str, str, str, ArgumentSource], bool]):
-    """Return only checked values. The workflow must condition the write on revision."""
+                    current: Callable[[Identity, str, str, str, ArgumentSource], bool],
+                    future_skew_seconds: float = 0):
+    """Return checked values. The workflow must condition the write on revision.
+
+    Trusted verifier configuration can allow up to five seconds of future skew.
+    The age limit for older observations applies independently.
+    """
+    if type(future_skew_seconds) not in (int, float) or not 0 <= future_skew_seconds <= 5:
+        raise ValueError("future observation tolerance must be between 0 and 5 seconds")
     facts = dict(arguments)
     digest = operation_digest(identity, operation, revision, facts)
     if not compare_digest(approved_digest, digest) or not math.isfinite(max_age) or max_age <= 0:
@@ -60,6 +67,6 @@ def verify_approval(approved_digest: str, identity: Identity, operation: str, re
         if current(identity, operation, revision, key, fact) is not True:
             raise PermissionError('stale or unauthorized evidence')
     now = time.time()
-    if any(not 0 <= now - fact.observed_at <= max_age for fact in facts.values()):
+    if any(not -future_skew_seconds <= now - fact.observed_at <= max_age for fact in facts.values()):
         raise PermissionError('expired or future observation')
     return {k: v.value for k, v in facts.items()}
