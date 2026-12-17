@@ -22,9 +22,21 @@
 
 **Simplest viable implementation without E2A.** Use a rules-driven exception queue, existing ERP approval and a ledger API with conditional writes and readback. Add one managed read-only investigation entry point if analysts need it. A plain command handler or an existing workflow service can close any validated posting gap.
 
+### Decision gate between B and C
+
+Agree with the finance and ledger owners on the recovery time objective, the maximum replay window and the authoritative status lookup before testing option B. Use synthetic records and inspect durable ledger entries and audit events alongside API responses.
+
+| Required invariant | Acceptance test against existing finance APIs | Pass criterion |
+|---|---|---|
+| Approval binds to the exact action and revision | Approve an adjustment, then change its amount, currency or authoritative revision before submission. Separately, have the requester attempt to approve their own proposal. | Zero postings in each negative case. The service records the refusal, and a changed proposal requires a new approval. |
+| Replay causes at most one posting | Send the same approved business operation concurrently, restart the caller and replay it after the transport deduplication window but within the agreed business replay window. | Exactly one durable ledger entry for a successful operation. All later submissions resolve to the original posting or a pending status under the same business key. |
+| Recovery distinguishes confirmed from unknown | Drop the response after a known ledger commit and temporarily make status lookup unavailable. Restore lookup and reconcile by the original business key. | No success reported while proof is unavailable, no second posting, and authoritative status recovered within the agreed recovery objective measured from the ambiguous response. |
+
+Choose **B** when the existing API contracts support these controls and every applicable check passes. Open a **C** proposal only when a missing contract or failed test is tied to a named invariant and the existing system cannot close the gap through configuration. For example, if the ledger supports conditional writes and durable lookup but approvals cannot bind to an exact revision, add a revision-bound approval step and rerun the suite. If the ledger provides neither durable duplicate prevention nor authoritative lookup, keep the posting path manual until its owner can close that gap. Record the failed check, responsible owner and evidence needed before enabling writes.
+
 ## Managed capability boundaries
 
-Managed and standard capabilities below were checked against the linked official documentation on **17 December 2026**. Availability, quotas and integration behavior require customer-specific validation.
+**Documented capabilities.** The matrix cites official product documentation checked on **17 December 2026**. These sources establish the individual capabilities described by the providers. The combined AWS integration is **illustrative and unvalidated**. Verify availability, quotas and end-to-end controls in the target environment before presenting the architecture as validated. The evidence section links separately to offline tests and a synthetic Google Cloud run for the existing finance reference.
 
 | Concern | Managed or standard capability | Customer-owned responsibility | E2A contribution if justified | Decision and evidence |
 |---|---|---|---|---|
@@ -94,6 +106,14 @@ sequenceDiagram
     end
     Finance-->>Analyst: Typed outcome and audit reference
 ```
+
+### Approval and posting outcomes
+
+Approval acceptance records permission for the exact proposal. It leaves the posting at `PENDING` until authoritative evidence is available.
+
+- `PENDING → COMMITTED` when independent ledger readback confirms the posting under the original business operation key.
+- `PENDING → UNKNOWN → RECONCILED` when the response is lost or the ledger cannot be queried. For example, the ledger applies the command and the network drops the reply. Return `UNKNOWN`, retain the original key and audit trail, and query by that key as soon as the ledger is available. Keep the outcome unknown if the lookup is unavailable or inconclusive. Escalate when the recovery objective is missed. Avoid issuing a fresh posting while the prior effect is unresolved.
+- `RECONCILED` records an authoritative conclusion and its evidence. It can resolve to a confirmed posting or definitive proof that no posting occurred. In the latter case, any later execution requires live revalidation and the original operation key under the ledger's replay contract.
 
 ## Decision record and evidence
 
