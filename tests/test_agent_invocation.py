@@ -294,3 +294,39 @@ def test_delegation_exclusions_are_auditable(pool, caplog, kind, local_alternati
     assert (record.status, record.reason, record.implementation_kind) == ("SKIPPED", "delegation_scope", kind)
     assert record.implementation_id == "finance.excluded"
     assert "r123" not in str(record.__dict__) and "finance.excluded" not in str(result)
+
+
+def test_parallel_specialists_isolate_partial_failure_under_one_budget(pool):
+    started, release = Event(), Event()
+
+    class Slow(Deterministic):
+        def _prepare(self, state, ctx, io_read):
+            started.set()
+            assert release.wait(4)
+
+    class Failing(Deterministic):
+        def _prepare(self, state, ctx, io_read):
+            raise RuntimeError("specialist fixture failed")
+
+    async def run():
+        budget = TurnBudget({"adaptive_concurrency": 1, "adaptive_delegation_calls": 2})
+        slow = access(read_tool("slow", LocalAgentDelegate(pool, Slow, lambda value: value),
+                                budget, cost_micros=3))
+        failing = access(read_tool("failing", LocalAgentDelegate(pool, Failing, lambda value: value),
+                                   budget, cost_micros=5))
+        sibling = asyncio.create_task(slow.acall("go", ARGS))
+        try:
+            assert await asyncio.to_thread(started.wait, 2)
+            assert (await failing.acall("go", ARGS))["status"] == "FAILED"
+            assert not sibling.done()
+            assert (await failing.acall("go", ARGS))["status"] == "EXHAUSTED"
+        finally:
+            release.set()
+            successful = await sibling
+        assert successful["status"] == "COMPLETED"
+        assert successful["body"] == {"value": "r123"}
+        assert budget.used["delegation_calls"] == 2
+        assert budget.used["cost_micros"] == 8
+        assert budget.used["tool_calls"] == 0
+
+    asyncio.run(run())
