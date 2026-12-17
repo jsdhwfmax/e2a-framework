@@ -4,7 +4,7 @@ from dataclasses import replace
 import pytest
 from pydantic import BaseModel, ConfigDict
 
-from e2a import (CapabilityReadTool, CapabilityReadUnavailable, CapabilityRegistry, CapabilitySpec,
+from e2a import (CapabilityRoute, IntentRouter, RouteDecision, CapabilityReadTool, CapabilityReadUnavailable, CapabilityRegistry, CapabilitySpec,
                  Deadline, Identity, ImplementationBinding, MCPToolService, ModifyAccess,
                  PhysicalOutcome, ReadAccess, RequestContext, RestToolService, ToolDenied, TurnBudget)
 
@@ -212,3 +212,48 @@ def test_cancellation_propagates_and_material_binding_cannot_be_exposed():
     with pytest.raises(ValueError, match="governed workflow"):
         CapabilityReadTool(CapabilityRegistry([spec]), "finance.count", 1, identity=IDENTITY,
                            granted_implementations={material.implementation_id})
+    with pytest.raises(ValueError, match="read or compute"):
+        IntentRouter({"finance.count": CapabilityRoute(1)}, lambda _: None,
+                     capabilities=CapabilityRegistry([spec]))
+
+
+def test_versioned_route_reuses_capability_contract_and_authorization():
+    calls = []
+
+    async def count(args, ctx):
+        calls.append((args.record_id, ctx.tenant_id))
+        return {"count": 7}
+
+    def dispatch(decision, **overrides):
+        grants = dict(allowed={"finance.count"}, ctx=context(),
+                      granted_implementations={"finance.local"})
+        return router.dispatch(decision, IDENTITY, **(grants | overrides))
+
+    spec = CapabilitySpec("finance.count", 1, "Read count", RecordInput, RecordOutput,
+                          "read", allow, (candidate("local", count),))
+    proposal = RouteDecision("finance.count", {"record_id": "record"}, "direct",
+                             confidence=0.9, capability_version=1)
+    registry = CapabilityRegistry([spec])
+    router = IntentRouter({"finance.count": CapabilityRoute(1, 0.8)}, lambda _: None,
+                          classifier=lambda _: proposal, capabilities=registry)
+    for invalid in (replace(proposal, confidence=0.1), replace(proposal, capability_version=None),
+                    replace(proposal, capability_version=True), replace(proposal, capability_version=2),
+                    replace(proposal, mode="workflow")):
+        assert router.route("", explicit=invalid).mode == "clarify"
+        with pytest.raises(PermissionError):
+            dispatch(invalid)
+
+    with pytest.raises(ValueError, match="unregistered"):
+        IntentRouter({"finance.count": CapabilityRoute(2)}, lambda _: None, capabilities=registry)
+    with pytest.raises(PermissionError):
+        dispatch(proposal, allowed=set())
+    with pytest.raises(PermissionError):
+        dispatch(proposal, ctx=context("other"))
+    with pytest.raises(PermissionError):
+        dispatch(proposal, granted_implementations=None)
+    assert dispatch(proposal, granted_implementations=set())["status"] != "COMPLETED"
+    assert dispatch(replace(proposal, arguments={"record_id": "other"}))["status"] != "COMPLETED"
+    assert dispatch(replace(proposal, arguments={"record_id": 3}))["status"] != "COMPLETED"
+    assert calls == []
+    assert dispatch(router.route("count"))["body"] == {"count": 7}
+    assert calls == [("record", "tenant")]
