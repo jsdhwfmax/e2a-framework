@@ -94,3 +94,5 @@ This is an additive core contract. Existing message lists still use inference
 and `None` still selects deterministic execution. Orchestration v0.2.0 exposes opt-in reuse and tests grounding, refusal handling
 and redaction with offline fixtures. Keep the default synthesis path for
 consumers that have not validated reuse.
+
+See the [adaptive orchestration roadmap](adaptive-orchestration-roadmap.md) for the original phase gates and how they map to released behavior.

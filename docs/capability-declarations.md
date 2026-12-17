@@ -240,7 +240,8 @@ Both `dispatch` and `await adispatch` repeat the route checks and require a
 same-tenant request context plus explicit capability and implementation
 grants. For versioned read and compute routes, async dispatch uses the same
 governed result envelope and can run on the bridge loop. Existing
-`RouteBinding` handlers continue to use synchronous dispatch.
+`RouteBinding` handlers use synchronous `dispatch()`. Calling `adispatch()` with
+a valid legacy binding raises `TypeError`.
 
 Versioned routes use a deadline and one implementation attempt. Standalone
 reads can use a host-owned turn ledger by passing `budget=turn_budget`.
