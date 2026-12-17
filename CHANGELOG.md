@@ -2,10 +2,13 @@
 
 All notable changes to the E2A framework documents and reference code.
 
-## Unreleased
+## v1.17.0 • Classifier routing and governed reads
 
 - Require a positive confidence floor on bindings in classifier-enabled routers.
 - Add governed async dispatch and optional turn budgets for versioned reads.
+- Report `reason="delegation_scope"` when delegation excludes every granted binding.
+- Use the core identity helper for Firestore conversations and check the fallback against v1.16.1 in CI.
+- Document the [classifier migration](docs/capability-declarations.md#migrate-classifier-routes-to-v1170) and [adaptive roadmap](docs/adaptive-orchestration-roadmap.md).
 
 ## v1.16.1 • Python core approval freshness
 

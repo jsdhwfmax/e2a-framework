@@ -42,4 +42,4 @@ from .agent_invocation import LocalAgentDelegate, LocalAgentExecutor, Specialist
 from .capability_resolution import (CapabilityReadTool, CapabilityReadUnavailable, CapabilityRegistry,
                                     CapabilityRequest, CapabilitySpec, ImplementationBinding)
 
-__version__ = "1.16.1"
+__version__ = "1.17.0"

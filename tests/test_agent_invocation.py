@@ -285,7 +285,17 @@ def test_delegation_exclusions_are_auditable(pool, caplog, kind, local_alternati
     spec = CapabilitySpec("finance.nested", 1, "Read one record", Arguments, Answer, "read", allow, tuple(bindings))
     nested = CapabilityReadTool(CapabilityRegistry([spec]), spec.capability_id, 1, identity=IDENTITY,
                                 granted_implementations={binding.implementation_id for binding in bindings})
-    parent = LocalAgentDelegate(pool, CallsChild, lambda response: response,
+    class ChecksScopeReason(CallsChild):
+        def _prepare(self, state, ctx, io_read, messages):
+            result = io_read.call("nested", state["arguments"])
+            if local_alternative:
+                assert "reason" not in result
+                state["response"] = result["body"]
+            else:
+                assert (result["status"], result["reason"]) == ("DENIED", "delegation_scope")
+                raise ToolDenied("nested read denied")
+
+    parent = LocalAgentDelegate(pool, ChecksScopeReason, lambda response: response,
                                 config={"tools": {"nested": nested}}, granted_tools={"nested"})
     with caplog.at_level(logging.INFO, logger="e2a.capability_resolution"):
         result = access(read_tool("parent", parent, TurnBudget())).call("go", ARGS)

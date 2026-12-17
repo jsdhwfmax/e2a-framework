@@ -348,13 +348,13 @@ class CapabilityReadTool:
             return self._result("INVALID", ctx, 0)
 
         attempts = 0
-        scope_blocked = False
+        scope_exclusions = 0
         try:
             if not self._allows(self._spec.authorize, args):
                 return self._result("DENIED", ctx, attempts)
             for binding in self._candidates:
                 if scope is not None and binding.kind in ("workflow", "managed_agent", "adaptive"):
-                    scope_blocked = True
+                    scope_exclusions += 1
                     _LOG.info("capability_binding_skipped", extra={
                         "capability_id": self._spec.capability_id,
                         "capability_version": self._spec.version,
@@ -409,4 +409,6 @@ class CapabilityReadTool:
             return self._result("DEADLINE", ctx, attempts)
         except Exception:
             return self._result("FAILED", ctx, attempts)
-        return self._result("DENIED" if scope_blocked and not attempts else "UNAVAILABLE", ctx, attempts)
+        if scope_exclusions and scope_exclusions == len(self._candidates):
+            return {**self._result("DENIED", ctx, attempts), "reason": "delegation_scope"}
+        return self._result("UNAVAILABLE", ctx, attempts)
