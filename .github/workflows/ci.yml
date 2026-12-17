@@ -87,6 +87,33 @@ jobs:
         run: python -m pytest -q -rs adapters/tests
       - name: Governed Entry Point rules over the adapters
         run: python -m e2a.conformance --quiet adapters/e2a_adapters
+  firestore-previous-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install released core and current Firestore adapter
+        run: |
+          python -m pip install 'e2a-framework @ git+https://github.com/subhamviky/e2a-framework.git@v1.16.1'
+          python -m pip install './adapters[gcp]' pytest
+          python -m pip check
+          python -I -c 'from importlib.metadata import version; assert version("e2a-framework") == "1.16.1"'
+      - name: Start Firestore emulator
+        run: |
+          docker run -d --name firestore -p 8085:8085 gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators \
+            gcloud emulators firestore start --host-port=0.0.0.0:8085
+          for attempt in $(seq 60); do
+            if curl -s -o /dev/null http://127.0.0.1:8085/; then exit 0; fi
+            sleep 2
+          done
+          docker logs firestore
+          exit 1
+      - name: Verify Firestore contracts against the released core
+        env:
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8085
+        run: python -I -m pytest -q -rs adapters/tests/test_firestore.py
   java:
     # e2a-java (design note D-01): the Java runtime, built and tested with E2A's tag
     runs-on: ubuntu-latest

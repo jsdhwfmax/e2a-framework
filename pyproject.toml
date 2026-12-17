@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "e2a-framework"
-version = "1.16.1"
+version = "1.17.0"
 description = "E2A - Enterprise-to-Agentic runtime contracts (reference implementation)"
 readme = "README.md"
 license = "Apache-2.0"

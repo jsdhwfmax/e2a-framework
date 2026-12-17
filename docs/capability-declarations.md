@@ -248,3 +248,31 @@ reads can use a host-owned turn ledger by passing `budget=turn_budget`.
 Budgeted implementations must declare a cost bound. An active local
 delegation scope inherits its parent ledger. Hosts can migrate one route
 at a time and roll back by restoring its previous binding and caller.
+
+### Migrate classifier routes to v1.17.0
+
+Before v1.17.0, a binding with `min_confidence=None` could be selected by
+a classifier without an enforced score. Starting in v1.17.0, constructing
+a classifier-enabled router with a missing, zero or invalid floor raises
+`ValueError: classifier routes require a positive confidence floor`.
+
+```python
+# Before
+binding = CapabilityRoute(version=1)
+
+# After. Choose the threshold using application evaluation.
+binding = CapabilityRoute(version=1, min_confidence=0.8)
+```
+
+Set a floor in `(0, 1]` for each binding in a classifier-enabled router,
+including legacy `RouteBinding` registrations. Ensure classifier responses
+emit a score. Missing, invalid or below-floor scores clarify during routing
+and fail at dispatch. Rule-only routers can omit the floor.
+
+For direct routes that need asynchronous execution, use `CapabilityRoute` with
+a versioned registry declaration and call `await router.adispatch(...)`.
+Existing synchronous `RouteBinding` handlers remain supported.
+
+When all granted implementations are excluded by local delegation scope,
+the governed result has `status="DENIED"` and `reason="delegation_scope"`.
+The reason is envelope metadata. Authorization refusals remain generic.

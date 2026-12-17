@@ -50,7 +50,7 @@ def lookup(router, identity, line_id, grants):
     return router.dispatch(router.route('', explicit=request), identity, allowed=grants)
 ```
 
-Applications bind handlers and derive grants from trusted policy. Rules may return a decision, a clarification, or None to allow an optional classifier. Only an explicit adaptive binding may investigate. Check application-specific argument semantics in the authorization predicate. A material binding must target the governed workflow entry point. Confidence carries no authorization. In the upcoming routing update, every binding in a classifier-enabled router requires a positive `min_confidence` at construction. See [versioned routing](capability-declarations.md#versioned-intent-routing) for async dispatch and turn budgets. A classifier score below the threshold, missing, or invalid
+Applications bind handlers and derive grants from trusted policy. Rules may return a decision, a clarification, or None to allow an optional classifier. Only an explicit adaptive binding may investigate. Check application-specific argument semantics in the authorization predicate. A material binding must target the governed workflow entry point. Confidence carries no authorization. Starting in v1.17.0, every binding in a classifier-enabled router requires a positive `min_confidence` at construction. See [versioned routing](capability-declarations.md#versioned-intent-routing) for async dispatch and turn budgets. A classifier score below the threshold, missing, or invalid
 yields clarification. Trusted exact rules and explicit routing decisions may omit
 confidence. The router normalizes those resolved decisions before dispatch.
 Dispatch independently refuses unscored or low-scoring decisions for configured
