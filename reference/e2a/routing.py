@@ -172,7 +172,6 @@ class IntentRouter:
             raise PermissionError('operation denied')
         return binding.handler(identity, args)
 
-
     async def adispatch(self, decision: RouteDecision, identity: Identity, *, allowed: set[str],
                         granted_implementations: set[str] | frozenset[str] | None = None,
                         ctx: RequestContext | None = None, features=(), region=None, budget: TurnBudget | None = None):

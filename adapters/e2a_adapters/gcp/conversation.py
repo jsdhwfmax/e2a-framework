@@ -11,7 +11,11 @@ from google.api_core import exceptions as gx
 
 from e2a.conversation import (Conversation, ConversationConflict, ConversationMessage,
                               EvidenceRef, WorkflowRef, _id)
-from e2a.routing import _principal
+try:
+    from e2a.identity import _principal
+except ImportError:
+    # Released cores through v1.16.1 expose the helper from routing.
+    from e2a.routing import _principal
 
 from .firestore import FirestoreBackend
 
