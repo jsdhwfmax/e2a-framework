@@ -143,7 +143,10 @@ capability and implementation policies, and use a request-owned
 `CapabilityReadTool` with the existing `TurnBudget`. The worker pool refuses
 admission immediately when saturated. A nested worker must have a free worker
 slot. A delegation reservation increments the delegation count and charges
-its configured cost without holding the leaf I/O concurrency slot.
+its incremental invocation cost without holding the leaf I/O concurrency
+slot. Use the binding's `cost_micros` for overhead alone. Child tool and model
+usage reserve separately against the same ledger. Use zero for a worker
+invocation with no additional charge. Cancelled attempts retain their charges.
 
 ```python
 from e2a import ImplementationBinding, LocalAgentDelegate, LocalAgentExecutor
@@ -193,3 +196,12 @@ Run `python -m pytest -q tests/test_agent_invocation.py` to check nested local
 work, single-permit inference, missing usage, depth and worker admission,
 transitive scope, cycles and cancelled worker cleanup. Roll back by removing
 local specialist bindings and retaining the previous governed direct reads.
+
+
+Inside a delegation scope, workflow, adaptive and managed-agent bindings are
+excluded. The core logs a `capability_binding_skipped` event at INFO with
+status `SKIPPED` and reason `delegation_scope`. Operators may retain these
+registration identifiers in trusted diagnostics. When only excluded
+bindings remain, the result is `DENIED`. A permitted local alternative
+can still run in its declared order. The result exposes no skipped binding
+metadata.

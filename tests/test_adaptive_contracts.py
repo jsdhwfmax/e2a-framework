@@ -129,3 +129,30 @@ def test_deleted_history_cannot_be_replaced_during_redaction():
     with pytest.raises(e2a.ConversationConflict):
         store.compare_and_append(USER, 'c', 0, e2a.ConversationMessage('m', 'hidden'))
     assert not store.load(USER, 'c').messages
+
+
+@pytest.mark.parametrize("score", [None, 0.05, float("nan"), float("inf"), -1, True, "0.9"])
+def test_confidence_gate_clarifies_and_blocks_direct_dispatch(score):
+    def unexpected(*args):
+        pytest.fail("ineligible decision reached a handler")
+
+    decision = e2a.RouteDecision("lookup", {"id": 1}, "direct", confidence=score)
+    binding = e2a.RouteBinding("direct", "read", {"id": int}, lambda *_: True, unexpected,
+                               min_confidence=0.7)
+    router = e2a.IntentRouter({"lookup": binding}, lambda _: None, lambda _: decision)
+    clarified = router.route("ambiguous")
+    assert clarified.mode == "clarify" and clarified.reason == "insufficient_confidence"
+    with pytest.raises(PermissionError):
+        router.dispatch(decision, USER, allowed={"lookup"})
+
+
+def test_confidence_boundary_and_trusted_rule_keep_dispatch_semantics():
+    decision = e2a.RouteDecision("lookup", {"id": 1}, "direct")
+    binding = e2a.RouteBinding("direct", "read", {"id": int}, lambda *_: True,
+                               lambda _, args: args["id"], min_confidence=0.7)
+    router = e2a.IntentRouter({"lookup": binding}, lambda text: decision if text == "exact" else None,
+                              lambda _: replace(decision, confidence=0.7))
+    assert router.dispatch(router.route("exact"), USER, allowed={"lookup"}) == 1
+    assert router.dispatch(router.route("classified"), USER, allowed={"lookup"}) == 1
+    with pytest.raises(ValueError):
+        e2a.IntentRouter({"lookup": replace(binding, min_confidence=float("nan"))}, None)

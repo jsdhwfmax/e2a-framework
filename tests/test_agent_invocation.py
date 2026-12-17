@@ -1,4 +1,6 @@
 import asyncio
+import json
+import logging
 from threading import Event
 
 import pytest
@@ -73,10 +75,10 @@ IDENTITY = Identity("finance", "reader")
 ARGS = {"record_id": "r123"}
 
 
-def read_tool(name, handler, budget=None, *, identity=IDENTITY):
+def read_tool(name, handler, budget=None, *, identity=IDENTITY, cost_micros=0):
     binding = ImplementationBinding(f"finance.{name}", 1, (1,),
                                     "agent" if isinstance(handler, LocalAgentDelegate) else "service",
-                                    "local", "read", 0, handler, allow, cost_micros=0)
+                                    "local", "read", 0, handler, allow, cost_micros=cost_micros)
     spec = CapabilitySpec(f"finance.{name}", 1, "Look up an answer", Arguments, Answer,
                           "read", allow, (binding,))
     return CapabilityReadTool(CapabilityRegistry([spec]), spec.capability_id, 1, identity=identity,
@@ -130,7 +132,7 @@ def test_nested_model_uses_one_provider_permit_and_explicit_usage(pool, usage, s
     llm = CountingModel(usage)
     delegate = LocalAgentDelegate(pool, ModelSpecialist, lambda response: {"value": response["text"]},
                                   config={"llm_service": llm}, model=SpecialistModelBudget(8, 1))
-    nested = read_tool("nested", delegate)
+    nested = read_tool("nested", delegate, cost_micros=13)
     parent = LocalAgentDelegate(pool, CallsChild, lambda response: response,
                                 config={"tools": {"nested": nested}}, granted_tools={"nested"})
     result = asyncio.run(access(read_tool("parent", parent, budget)).acall("go", ARGS))
@@ -138,6 +140,8 @@ def test_nested_model_uses_one_provider_permit_and_explicit_usage(pool, usage, s
     assert llm.calls == budget.used["model_calls"] == 1
     assert budget.used["delegation_calls"] == 2
     assert budget.used["tool_calls"] == 0
+    messages = [{"role": "user", "content": "r123"}]
+    assert budget.used["cost_micros"] == 13 + len(json.dumps(messages).encode()) + 128 + 8
 
 
 def test_enforces_worker_and_delegation_caps_and_removes_material_access():
@@ -232,7 +236,7 @@ def test_cancelled_worker_keeps_its_slot_until_it_finishes():
         delegate = LocalAgentDelegate(executor, Slow, lambda response: response,
                                       config={"tools": {"late": read_tool("late", must_not_read)}},
                                       granted_tools={"late"})
-        bound = access(read_tool("slow", delegate, budget))
+        bound = access(read_tool("slow", delegate, budget, cost_micros=7))
         task = asyncio.create_task(bound.acall("go", ARGS))
         assert await asyncio.to_thread(started.wait, 2)
         task.cancel()
@@ -241,6 +245,7 @@ def test_cancelled_worker_keeps_its_slot_until_it_finishes():
         assert not finished.is_set()
         assert (await bound.acall("go", ARGS))["status"] == "UNAVAILABLE"
         assert budget.used["delegation_calls"] == 1
+        assert budget.used["cost_micros"] == 7
 
     try:
         asyncio.run(run())
@@ -262,3 +267,30 @@ def test_nested_depth_is_checked_before_the_factory_runs(pool):
     result = access(read_tool("outer", outer, budget)).call("go", ARGS)
     assert result["body"] == {"value": "EXHAUSTED"}
     assert budget.used["delegation_calls"] == 1
+
+@pytest.mark.parametrize("kind", ["workflow", "managed_agent", "adaptive"])
+@pytest.mark.parametrize("local_alternative", [False, True])
+def test_delegation_exclusions_are_auditable(pool, caplog, kind, local_alternative):
+    async def forbidden(args, ctx):
+        pytest.fail("excluded handler was called")
+
+    async def local(args, ctx):
+        return {"value": args.record_id}
+
+    bindings = [ImplementationBinding("finance.excluded", 1, (1,), kind, "rest", "read", 0,
+                                      forbidden, allow, cost_micros=0)]
+    if local_alternative:
+        bindings.append(ImplementationBinding("finance.local", 1, (1,), "service", "local", "read", 10,
+                                              local, allow, cost_micros=0))
+    spec = CapabilitySpec("finance.nested", 1, "Read one record", Arguments, Answer, "read", allow, tuple(bindings))
+    nested = CapabilityReadTool(CapabilityRegistry([spec]), spec.capability_id, 1, identity=IDENTITY,
+                                granted_implementations={binding.implementation_id for binding in bindings})
+    parent = LocalAgentDelegate(pool, CallsChild, lambda response: response,
+                                config={"tools": {"nested": nested}}, granted_tools={"nested"})
+    with caplog.at_level(logging.INFO, logger="e2a.capability_resolution"):
+        result = access(read_tool("parent", parent, TurnBudget())).call("go", ARGS)
+    assert result["status"] == ("COMPLETED" if local_alternative else "DENIED")
+    record, = [row for row in caplog.records if row.msg == "capability_binding_skipped"]
+    assert (record.status, record.reason, record.implementation_kind) == ("SKIPPED", "delegation_scope", kind)
+    assert record.implementation_id == "finance.excluded"
+    assert "r123" not in str(record.__dict__) and "finance.excluded" not in str(result)
