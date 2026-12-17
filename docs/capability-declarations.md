@@ -205,3 +205,38 @@ registration identifiers in trusted diagnostics. When only excluded
 bindings remain, the result is `DENIED`. A permitted local alternative
 can still run in its declared order. The result exposes no skipped binding
 metadata.
+
+## Versioned intent routing
+
+For v1.16.0, register a direct route using the capability ID as its key and
+an exact version from the same startup registry used by governed reads.
+Define the argument schema, business authorization and implementations once
+in the capability declaration.
+
+```python
+from e2a import CapabilityRoute, IntentRouter, RouteDecision
+
+router = IntentRouter(
+    {"finance.lookup": CapabilityRoute(version=1, min_confidence=0.8)},
+    rules=lambda text: None,
+    capabilities=registry,
+)
+decision = router.route("", explicit=RouteDecision(
+    capability_id="finance.lookup", capability_version=1,
+    arguments={"record_id": "example"}, mode="direct",
+))
+result = router.dispatch(
+    decision, identity, allowed={"finance.lookup"}, ctx=request_context,
+    granted_implementations={"finance.local_lookup"},
+)
+```
+
+Classifier proposals must include the configured version and meet the route
+threshold. Dispatch repeats the checks and requires a same-tenant request
+context and explicit capability and implementation grants from the host.
+The versioned route returns the governed read result envelope. This synchronous
+entry point supports read and compute contracts. Async callers can use the
+existing `CapabilityReadTool` and `ReadAccess.acall` directly. Material operations
+continue through governed workflows. Existing `RouteBinding` registrations
+retain their original decision and return contracts. Hosts can migrate one
+route at a time and roll back by restoring its previous binding and caller.

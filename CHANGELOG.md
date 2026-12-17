@@ -2,6 +2,12 @@
 
 All notable changes to the E2A framework documents and reference code.
 
+## v1.16.0 • Python core versioned direct routes
+
+- Let trusted intent routes reference an exact read or compute contract in the existing capability registry.
+- Apply configured route confidence thresholds and reuse governed read dispatch, typed validation and per-implementation grants.
+- Preserve legacy route bindings and existing workflow dispatch for material operations.
+
 ## v1.15.0 • Python core capability resolution and local delegation
 
 - Define trusted versioned business capabilities and strict input and output checks.

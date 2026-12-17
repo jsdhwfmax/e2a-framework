@@ -4,6 +4,8 @@ from math import isfinite
 from types import MappingProxyType
 from typing import Callable, Literal, Mapping
 
+from .capability_resolution import CapabilityReadTool, CapabilityRegistry
+from .context import ReadAccess, RequestContext
 from .identity import Identity
 
 Mode = Literal['direct', 'adaptive', 'workflow', 'clarify']
@@ -17,6 +19,7 @@ class RouteDecision:
     reason: str = ''
     confidence: float | None = None
     clarification: str | None = None
+    capability_version: int | None = None
 
 
 @dataclass(frozen=True)
@@ -27,6 +30,22 @@ class RouteBinding:
     authorize: Callable[[Identity, Mapping], bool]
     handler: Callable[[Identity, Mapping], object]
     min_confidence: float | None = None
+
+
+@dataclass(frozen=True)
+class CapabilityRoute:
+    """Map a direct intent to the exact business contract owned by the registry."""
+
+    version: int
+    min_confidence: float | None = None
+    mode: Literal['direct'] = field(default='direct', init=False)
+
+
+def _version_matches(binding, decision):
+    version = decision.capability_version
+    if isinstance(binding, CapabilityRoute):
+        return decision.mode == binding.mode and type(version) is int and version == binding.version
+    return version is None
 
 
 def _valid_score(score):
@@ -42,10 +61,25 @@ def _principal(identity):
 
 class IntentRouter:
     """Trusted callers inject rules and optionally a classifier. None means no match."""
-    def __init__(self, registry: Mapping[str, RouteBinding], rules, classifier=None):
+    def __init__(self, registry: Mapping[str, RouteBinding | CapabilityRoute], rules, classifier=None, *,
+                 capabilities: CapabilityRegistry | None = None):
         self.rules, self.classifier = rules, classifier
         self._registry = {}
+        self._capabilities = capabilities
         for key, binding in registry.items():
+            if isinstance(binding, CapabilityRoute):
+                if not isinstance(capabilities, CapabilityRegistry):
+                    raise ValueError('versioned routes require a capability registry')
+                try:
+                    spec = capabilities.get(key, binding.version)
+                except KeyError:
+                    raise ValueError('unregistered route capability version') from None
+                if spec.risk not in ('read', 'compute') or (
+                    binding.min_confidence is not None and not _valid_score(binding.min_confidence)
+                ):
+                    raise ValueError('versioned direct routes require a read or compute capability and valid threshold')
+                self._registry[key] = binding
+                continue
             schema = dict(binding.schema)
             if (type(key) is not str or not key.strip()
                     or (binding.min_confidence is not None and not _valid_score(binding.min_confidence))
@@ -68,9 +102,12 @@ class IntentRouter:
             return RouteDecision(reason='unresolved', clarification='Which operation and record?')
         if decision.mode == 'clarify' and decision.clarification:
             return decision
-        if decision.capability_id not in self._registry:
+        if not isinstance(decision.capability_id, str):
             return RouteDecision(reason='unresolved', clarification='Which operation and record?')
-        minimum = self._registry[decision.capability_id].min_confidence
+        binding = self._registry.get(decision.capability_id)
+        if binding is None or not _version_matches(binding, decision):
+            return RouteDecision(reason='unresolved', clarification='Which operation and record?')
+        minimum = binding.min_confidence
         if minimum is not None:
             if not classified and decision.confidence is None:
                 return replace(decision, confidence=1.0)
@@ -78,21 +115,33 @@ class IntentRouter:
                 return RouteDecision(reason='insufficient_confidence', clarification='Which operation and record?')
         return decision
 
-    def dispatch(self, decision: RouteDecision, identity: Identity, *, allowed: set[str]):
+    def dispatch(self, decision: RouteDecision, identity: Identity, *, allowed: set[str],
+                 granted_implementations: set[str] | frozenset[str] | None = None,
+                 ctx: RequestContext | None = None, features=(), region=None):
         _principal(identity)
         if not isinstance(allowed, (set, frozenset)) or not isinstance(decision, RouteDecision):
             raise PermissionError('explicit capability grants and a decision required')
         key = decision.capability_id
+        if not isinstance(key, str):
+            raise PermissionError('unresolved or disallowed operation')
         binding = self._registry.get(key)
         score = decision.confidence
         if (binding is None or key not in allowed or decision.mode != binding.mode
-                or decision.clarification is not None
+                or decision.clarification is not None or not _version_matches(binding, decision)
                 or (score is not None and not _valid_score(score))
                 or (binding.min_confidence is not None
                     and (score is None or score < binding.min_confidence))):
             raise PermissionError('unresolved or disallowed operation')
         if not isinstance(decision.arguments, Mapping):
             raise ValueError('expected named arguments')
+        if isinstance(binding, CapabilityRoute):
+            if (not isinstance(ctx, RequestContext) or ctx.tenant_id != identity.tenant_id
+                    or not isinstance(granted_implementations, (set, frozenset))):
+                raise PermissionError('same-tenant context and explicit implementation grants required')
+            tool = CapabilityReadTool(self._capabilities, key, binding.version, identity=identity,
+                                      granted_implementations=granted_implementations,
+                                      features=features, region=region)
+            return ReadAccess(ctx, tools={key: tool}, allowed={key}).call(key, decision.arguments)
         args = MappingProxyType(dict(decision.arguments))
         if args.keys() != binding.schema.keys() or any(
                 type(v) is not binding.schema[k] or (type(v) is float and not isfinite(v))
