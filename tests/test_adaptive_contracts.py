@@ -156,3 +156,26 @@ def test_confidence_boundary_and_trusted_rule_keep_dispatch_semantics():
     assert router.dispatch(router.route("classified"), USER, allowed={"lookup"}) == 1
     with pytest.raises(ValueError):
         e2a.IntentRouter({"lookup": replace(binding, min_confidence=float("nan"))}, None)
+
+
+def test_approval_clock_skew_is_opt_in_and_future_only(monkeypatch):
+    monkeypatch.setattr(e2a.provenance.time, "time", lambda: 100.0)
+
+    def verify(at, **policy):
+        facts = {"cents": e2a.ArgumentSource(e2a.SourceKind.READ, "ledger", "a", at, "v1", 123)}
+        digest = e2a.operation_digest(USER, "adjust", "7", facts)
+        current = policy.pop("current", lambda *_: True)
+        return e2a.verify_approval(digest, USER, "adjust", "7", facts, max_age=30,
+                                   current=current, **policy)
+
+    assert verify(100) == {"cents": 123}
+    assert verify(102, future_skew_seconds=2) == {"cents": 123}
+    assert verify(70, future_skew_seconds=2) == {"cents": 123}
+    for timestamp, policy in ((102, {}), (102.01, {"future_skew_seconds": 2}),
+                              (69.99, {"future_skew_seconds": 2}),
+                              (102, {"future_skew_seconds": 2, "current": lambda *_: False})):
+        with pytest.raises(PermissionError):
+            verify(timestamp, **policy)
+    for invalid in (True, -0.01, 5.01, float("nan"), float("inf"), "2"):
+        with pytest.raises(ValueError, match="tolerance"):
+            verify(100, future_skew_seconds=invalid)

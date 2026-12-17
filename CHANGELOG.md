@@ -2,6 +2,10 @@
 
 All notable changes to the E2A framework documents and reference code.
 
+## v1.16.1 • Python core approval freshness
+
+- Allow a trusted verifier to opt into up to five seconds of future observation tolerance. The default is zero.
+
 ## v1.16.0 • Python core versioned direct routes
 
 - Let trusted intent routes reference an exact read or compute contract in the existing capability registry.
