@@ -6,10 +6,10 @@ V1.12.0 introduced opt-in contracts to E2A. The fixed agent and workflow paths r
 
 | Consumer | Verified released pins |
 |---|---|
-| Python adaptive engine | E2A v1.14.0 and optional orchestration v0.2.0. The core remains vendor-neutral. |
-| Cloud adapters and managed providers | Use the E2A v1.14.0 source for the core and adapters subdirectory with managed providers v0.2.4. The package version of the adapter wheel can differ from the source tag. |
-| Finance Assistant | Its lock aligns the E2A core and Firestore adapters with orchestration v0.2.0 and optional managed providers v0.2.4. |
-| A2C v1.8.1 | The host and adaptive scaffolds use E2A v1.14.0. Interactive mode and generated adaptive projects pin orchestration v0.2.0. |
+| Python adaptive engine | E2A v1.15.0 and optional orchestration v0.3.0. The core remains vendor-neutral. |
+| Cloud adapters and managed providers | Use the E2A v1.15.0 source for the core and adapters subdirectory with managed providers v0.2.5. The package version of the adapter wheel can differ from the source tag. |
+| Finance Assistant | Its lock aligns the E2A core and Firestore adapters with orchestration v0.3.0 and optional managed providers v0.2.5. |
+| A2C v1.9.0 | The host and adaptive scaffolds use E2A v1.15.0. Interactive mode and generated adaptive projects pin orchestration v0.3.0. |
 | O2C, reconciliation and settlement audit | These consumers retain their verified E2A v1.11.0 sources. Java and DSA pins have no adaptive dependency. |
 
 Verify the actual consumer lock and run clean installation, emulator tests where applicable, and strict conformance before changing its pins.
@@ -50,7 +50,12 @@ def lookup(router, identity, line_id, grants):
     return router.dispatch(router.route('', explicit=request), identity, allowed=grants)
 ```
 
-Applications bind handlers and derive grants from trusted policy. Rules may return a decision, a clarification, or None to allow an optional classifier. Only an explicit adaptive binding may investigate. Check application-specific argument semantics in the authorization predicate. A material binding must target the governed workflow entry point. Confidence has no authority.
+Applications bind handlers and derive grants from trusted policy. Rules may return a decision, a clarification, or None to allow an optional classifier. Only an explicit adaptive binding may investigate. Check application-specific argument semantics in the authorization predicate. A material binding must target the governed workflow entry point. Confidence carries no authorization. Set `RouteBinding.min_confidence` to require a
+score on a route. A classifier score below the threshold, missing, or invalid
+yields clarification. Trusted exact rules and explicit routing decisions may omit
+confidence. The router normalizes those resolved decisions before dispatch.
+Dispatch independently refuses unscored or low-scoring decisions for configured
+routes. Existing bindings retain their behavior when the threshold is unset.
 
 Share one `TurnBudget(config, deadline=ctx.deadline)` across planning, tool use and evaluated synthesis. Before each call use `with budget.reserve('model', depth=1, tokens=512, cost_micros=2500) as deadline` and propagate the yielded deadline. The caller supplies the actual nesting depth and conservative input-plus-output and price ceilings. Reject missing bounds. Use zero cost only for known free calls. Reservations remain charged on cancellation and failure. Report actual usage separately. Do not hold a model permit around another model call. E2A retains ownership of transport retries and admission.
 

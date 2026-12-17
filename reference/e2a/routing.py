@@ -1,5 +1,5 @@
 """Rules suggest a capability. Only trusted application bindings may dispatch it."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from math import isfinite
 from types import MappingProxyType
 from typing import Callable, Literal, Mapping
@@ -26,6 +26,11 @@ class RouteBinding:
     schema: Mapping[str, type]
     authorize: Callable[[Identity, Mapping], bool]
     handler: Callable[[Identity, Mapping], object]
+    min_confidence: float | None = None
+
+
+def _valid_score(score):
+    return type(score) in (int, float) and 0 <= score <= 1
 
 
 def _principal(identity):
@@ -43,6 +48,7 @@ class IntentRouter:
         for key, binding in registry.items():
             schema = dict(binding.schema)
             if (type(key) is not str or not key.strip()
+                    or (binding.min_confidence is not None and not _valid_score(binding.min_confidence))
                     or not callable(binding.authorize) or not callable(binding.handler)
                     or any(type(name) is not str or not name.strip() for name in schema)
                     or binding.mode not in ('direct', 'adaptive', 'workflow')
@@ -51,17 +57,25 @@ class IntentRouter:
                     or any(t not in (str, int, float, bool) for t in schema.values())
                     or schema.keys() & {'tenant', 'tenant_id', 'actor', 'subject', 'user_id', 'roles', 'role'}):
                 raise ValueError('invalid capability binding')
-            self._registry[key] = RouteBinding(binding.mode, binding.risk, schema,
-                                               binding.authorize, binding.handler)
+            self._registry[key] = replace(binding, schema=schema)
 
     def route(self, text: str, *, explicit: RouteDecision | None = None) -> RouteDecision:
         decision = explicit if explicit is not None else self.rules(text)
-        if decision is None and self.classifier is not None:
+        classified = decision is None and self.classifier is not None
+        if classified:
             decision = self.classifier(text)
-        if decision is not None and decision.mode == 'clarify' and decision.clarification:
-            return decision
-        if decision is None or decision.capability_id not in self._registry:
+        if not isinstance(decision, RouteDecision):
             return RouteDecision(reason='unresolved', clarification='Which operation and record?')
+        if decision.mode == 'clarify' and decision.clarification:
+            return decision
+        if decision.capability_id not in self._registry:
+            return RouteDecision(reason='unresolved', clarification='Which operation and record?')
+        minimum = self._registry[decision.capability_id].min_confidence
+        if minimum is not None:
+            if not classified and decision.confidence is None:
+                return replace(decision, confidence=1.0)
+            if not _valid_score(decision.confidence) or decision.confidence < minimum:
+                return RouteDecision(reason='insufficient_confidence', clarification='Which operation and record?')
         return decision
 
     def dispatch(self, decision: RouteDecision, identity: Identity, *, allowed: set[str]):
@@ -73,7 +87,9 @@ class IntentRouter:
         score = decision.confidence
         if (binding is None or key not in allowed or decision.mode != binding.mode
                 or decision.clarification is not None
-                or (score is not None and (type(score) not in (int, float) or not 0 <= score <= 1))):
+                or (score is not None and not _valid_score(score))
+                or (binding.min_confidence is not None
+                    and (score is None or score < binding.min_confidence))):
             raise PermissionError('unresolved or disallowed operation')
         if not isinstance(decision.arguments, Mapping):
             raise ValueError('expected named arguments')

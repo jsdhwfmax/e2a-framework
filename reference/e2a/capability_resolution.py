@@ -1,6 +1,7 @@
 """Versioned business capability declarations for trusted applications."""
 import asyncio
 import json
+import logging
 import re
 from collections.abc import Callable, Iterable, Mapping
 from contextlib import nullcontext
@@ -14,6 +15,8 @@ from .adaptive import BudgetExceeded, TurnBudget
 from .core import AdmissionTimeout, BulkheadFullError, CircuitOpenError, Deadline, DeadlineExceeded, PhysicalOutcome
 from .identity import Identity
 from .agent_invocation import LocalAgentDelegate, _LocalInvocation, active_delegation
+
+_LOG = logging.getLogger(__name__)
 
 Risk = Literal["read", "compute", "proposal", "material"]
 ExecutionKind = Literal["service", "agent", "adaptive", "rag", "workflow", "managed_agent"]
@@ -345,11 +348,21 @@ class CapabilityReadTool:
             return self._result("INVALID", ctx, 0)
 
         attempts = 0
+        scope_blocked = False
         try:
             if not self._allows(self._spec.authorize, args):
                 return self._result("DENIED", ctx, attempts)
             for binding in self._candidates:
                 if scope is not None and binding.kind in ("workflow", "managed_agent", "adaptive"):
+                    scope_blocked = True
+                    _LOG.info("capability_binding_skipped", extra={
+                        "capability_id": self._spec.capability_id,
+                        "capability_version": self._spec.version,
+                        "implementation_id": binding.implementation_id,
+                        "implementation_kind": binding.kind,
+                        "status": "SKIPPED",
+                        "reason": "delegation_scope",
+                    })
                     continue
                 if not self._allows(binding.authorize, args):
                     return self._result("DENIED", ctx, attempts)
@@ -396,4 +409,4 @@ class CapabilityReadTool:
             return self._result("DEADLINE", ctx, attempts)
         except Exception:
             return self._result("FAILED", ctx, attempts)
-        return self._result("UNAVAILABLE", ctx, attempts)
+        return self._result("DENIED" if scope_blocked and not attempts else "UNAVAILABLE", ctx, attempts)
