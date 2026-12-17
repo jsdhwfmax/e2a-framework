@@ -257,3 +257,33 @@ def test_versioned_route_reuses_capability_contract_and_authorization():
     assert calls == []
     assert dispatch(router.route("count"))["body"] == {"count": 7}
     assert calls == [("record", "tenant")]
+
+
+def test_async_versioned_route_on_bridge_shares_checks_and_budget():
+    from e2a.resilience import run_sync
+
+    async def count(args, ctx):
+        return {"count": 7}
+
+    spec = CapabilitySpec("finance.count", 1, "Read count", RecordInput, RecordOutput,
+                          "read", allow, (candidate("local", count, cost_micros=0),))
+    router = IntentRouter({"finance.count": CapabilityRoute(1, 0.8)}, lambda _: None,
+                          capabilities=CapabilityRegistry([spec]))
+    proposal = RouteDecision("finance.count", {"record_id": "record"}, "direct",
+                             confidence=0.9, capability_version=1)
+    budget = TurnBudget({"adaptive_tool_calls": 1})
+    opts = dict(allowed={"finance.count"}, ctx=context(),
+                granted_implementations={"finance.local"}, budget=budget)
+
+    async def host():
+        with pytest.raises(PermissionError):
+            await router.adispatch(replace(proposal, confidence=0.1), IDENTITY, **opts)
+        with pytest.raises(PermissionError):
+            await router.adispatch(proposal, IDENTITY, **(opts | {"ctx": context("other")}))
+        with pytest.raises(RuntimeError, match="await access.acall"):
+            router.dispatch(proposal, IDENTITY, **opts)
+        assert (await router.adispatch(proposal, IDENTITY, **opts))["body"] == {"count": 7}
+        assert (await router.adispatch(proposal, IDENTITY, **opts))["status"] == "EXHAUSTED"
+
+    run_sync(host())
+    assert budget.used["tool_calls"] == 1

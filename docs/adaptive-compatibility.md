@@ -50,12 +50,11 @@ def lookup(router, identity, line_id, grants):
     return router.dispatch(router.route('', explicit=request), identity, allowed=grants)
 ```
 
-Applications bind handlers and derive grants from trusted policy. Rules may return a decision, a clarification, or None to allow an optional classifier. Only an explicit adaptive binding may investigate. Check application-specific argument semantics in the authorization predicate. A material binding must target the governed workflow entry point. Confidence carries no authorization. Set `RouteBinding.min_confidence` to require a
-score on a route. A classifier score below the threshold, missing, or invalid
+Applications bind handlers and derive grants from trusted policy. Rules may return a decision, a clarification, or None to allow an optional classifier. Only an explicit adaptive binding may investigate. Check application-specific argument semantics in the authorization predicate. A material binding must target the governed workflow entry point. Confidence carries no authorization. In the upcoming routing update, every binding in a classifier-enabled router requires a positive `min_confidence` at construction. See [versioned routing](capability-declarations.md#versioned-intent-routing) for async dispatch and turn budgets. A classifier score below the threshold, missing, or invalid
 yields clarification. Trusted exact rules and explicit routing decisions may omit
 confidence. The router normalizes those resolved decisions before dispatch.
 Dispatch independently refuses unscored or low-scoring decisions for configured
-routes. Existing bindings retain their behavior when the threshold is unset.
+routes. Rule-only routers may omit the threshold.
 
 Share one `TurnBudget(config, deadline=ctx.deadline)` across planning, tool use and evaluated synthesis. Before each call use `with budget.reserve('model', depth=1, tokens=512, cost_micros=2500) as deadline` and propagate the yielded deadline. The caller supplies the actual nesting depth and conservative input-plus-output and price ceilings. Reject missing bounds. Use zero cost only for known free calls. Reservations remain charged on cancellation and failure. Report actual usage separately. Do not hold a model permit around another model call. E2A retains ownership of transport retries and admission.
 

@@ -231,12 +231,19 @@ result = router.dispatch(
 )
 ```
 
-Classifier proposals must include the configured version and meet the route
-threshold. Dispatch repeats the checks and requires a same-tenant request
-context and explicit capability and implementation grants from the host.
-The versioned route returns the governed read result envelope. This synchronous
-entry point supports read and compute contracts. Async callers can use the
-existing `CapabilityReadTool` and `ReadAccess.acall` directly. Material operations
-continue through governed workflows. Existing `RouteBinding` registrations
-retain their original decision and return contracts. Hosts can migrate one
-route at a time and roll back by restoring its previous binding and caller.
+A router with a classifier requires an explicit positive confidence floor on
+each binding. Classifier proposals need a valid score at or above that floor
+and the configured version for versioned routes. A rule-only router can omit
+the floor. An unscored trusted rule is treated as 1.0 on a thresholded route.
+
+Both `dispatch` and `await adispatch` repeat the route checks and require a
+same-tenant request context plus explicit capability and implementation
+grants. For versioned read and compute routes, async dispatch uses the same
+governed result envelope and can run on the bridge loop. Existing
+`RouteBinding` handlers continue to use synchronous dispatch.
+
+Versioned routes use a deadline and one implementation attempt. Standalone
+reads can use a host-owned turn ledger by passing `budget=turn_budget`.
+Budgeted implementations must declare a cost bound. An active local
+delegation scope inherits its parent ledger. Hosts can migrate one route
+at a time and roll back by restoring its previous binding and caller.

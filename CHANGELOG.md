@@ -2,6 +2,11 @@
 
 All notable changes to the E2A framework documents and reference code.
 
+## Unreleased
+
+- Require a positive confidence floor on bindings in classifier-enabled routers.
+- Add governed async dispatch and optional turn budgets for versioned reads.
+
 ## v1.16.1 • Python core approval freshness
 
 - Allow a trusted verifier to opt into up to five seconds of future observation tolerance. The default is zero.
