@@ -4918,3 +4918,23 @@ Rules. (1) Resolution is identical everywhere: call-time kwargs, then the config
 |---|---|---|---|
 | slow_wait_threshold_seconds | SLOW_WAIT_THRESHOLD_SECONDS | 0.5 | permit / pool / bulkhead waits above this are logged at WARN |
 | queue_age_slo_seconds | QUEUE_AGE_SLO_SECONDS | 60.0 | oldest-message age above this is an SLO breach signal |
+
+## Choose the execution path
+
+Classify the business requirement before choosing a framework layer. Call an
+existing deterministic capability for known work. For uncertain, read-only
+investigation, compose the optional governed adaptive agent with scoped reads.
+Use `BaseWorkflow` when material execution needs explicit steps, authorization,
+claims, checkpoints or recovery. A custom graph needs a named state or recovery
+requirement beyond those paths. LangChain's internal LangGraph execution is part
+of its standard agent path.
+
+Review argument provenance against authoritative state before execution. Where
+policy requires approval, bind it to the exact proposed action and revision.
+Use stable business keys and confirm effects through the authoritative system.
+If confirmation is ambiguous, reconcile before another attempt. Keep
+conversation history separate from approval, checkpoint and outcome state.
+
+See the [release and migration guidance](adaptive-compatibility.md),
+[capability contracts](capability-declarations.md) and
+[managed-first decision record](architecture-journey/05-managed-service-composition-case-study.md).
