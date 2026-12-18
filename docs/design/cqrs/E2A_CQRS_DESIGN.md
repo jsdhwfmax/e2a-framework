@@ -13,6 +13,10 @@
 | Date | 13 November 2026 (E2A v1.2.0; baseline 7 November 2026) |
 | Status | Aligned to E2A v1.2.0; the profile's own classes did not change in v1.2 (Section 16) |
 
+## Current implementation and release context
+
+The CQRS profile remains a deterministic command and query boundary. An adaptive consumer can use authorized reads and present a proposal. Rules and application policy govern command submission and perform domain revalidation before commit. Use a durable claim, a stable operation key and authoritative outcome reconciliation for consequential operations. Keep these controls in the service that owns the write. The [CQRS playbook](../../CQRS_IMPLEMENTATION_PLAYBOOK.md) and [landing zone](../../CQRS_CLOUD_LANDING_ZONE.md) describe the deployment and implementation boundaries.
+
 ## 1. Introduction
 
 ### 1.1 Purpose

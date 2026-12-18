@@ -1,5 +1,9 @@
 # E2A CQRS Cloud Landing Zone
 
+## Current implementation and release context
+
+Keep transactional state, claims and outbox publication at the command service boundary. Read projections can lag and should be used with their documented freshness limits. Resolve an uncertain write through the authoritative store using the original operation key. Adaptive consumers may provide authorized investigation or proposals while the existing deterministic service applies policy and commits. The cloud mappings here are reference topologies. Use the [shared landing zone](CLOUD_LANDING_ZONE.md) to distinguish deployment evidence from illustrative mappings.
+
 ### Combined High-Level Design (HLD) Reference — Deterministic CQRS Profile
 
 *Vendor-neutral cloud topology for the E2A Deterministic CQRS Profile — a companion execution profile of the Enterprise-to-Agentic (E2A) Framework for cloud-native microservices that need sub-second, schema-strict, highly concurrent request handling and do not require LLM reasoning on the request path.*

@@ -13,6 +13,12 @@
 | Date | 21 November 2026 (v1.9.0 and v1.9.1, Section 15.3; v1.2.0 on 13 November 2026; baseline 7 November 2026) |
 | Status | Aligned to E2A v1.2.0 and its test suite (design notes 01–05); Section 15 records what later releases changed (v1.2.2, v1.3.0, v1.9.0, v1.9.1) |
 
+## Current implementation and release context
+
+The Python core release v1.17.0 keeps inference and orchestration vendor neutral. The current capability contracts live in [capability resolution](../../../reference/e2a/capability_resolution.py), with versioned direct routes in [routing](../../../reference/e2a/routing.py). Authorization and typed arguments are evaluated at dispatch. Classifier-enabled routers require a positive confidence floor on every binding. Async dispatch supports versioned routes. Legacy bindings remain synchronous.
+
+The [local specialist delegate](../../../reference/e2a/agent_invocation.py) narrows a parent's grants and budget within the read-only agent lifecycle. Treat remote transport declarations and cross-service hand-off as separate deployment concerns. For current Python and adapter compatibility, opt-in async reads, conversation ownership, and the difference between modern LangChain execution and a custom graph, use the [adaptive compatibility guide](../../adaptive-compatibility.md). The numbered design sections retain their stated release context.
+
 ## 1. Introduction
 
 ### 1.1 Purpose

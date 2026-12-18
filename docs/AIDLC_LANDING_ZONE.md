@@ -1,5 +1,9 @@
 # E2A AI-DLC Landing Zone
 
+## Current implementation and release context
+
+The pipeline topology below is a reference design. A2C's optional session runs with a trusted repository scope and can use the released adaptive extra for authorized evidence gathering. Run scaffold, generation or implementation through the existing commands and governed workflow using the worker identity. Keep repository credentials and write grants outside model-visible context. Recover progress using workflow and verification records. A multi-instance host that needs to avoid concurrent inference requires shared admission before invoking the model. See the [AI-DLC playbook](AIDLC_IMPLEMENTATION_PLAYBOOK.md) and [cloud landing zone](CLOUD_LANDING_ZONE.md) for current consumption and deployment evidence.
+
 ### High-Level Design — Automated Polyglot AI-Assisted SDLC Profile
 
 *Vendor-neutral cloud topology for the E2A AI-DLC (AI-Assisted Software Development Life Cycle) Profile — the composed, cloud-native, Saga-governed pipeline that operationalizes G2C, P0, and A2C as one service a developer triggers from a single UI action.*

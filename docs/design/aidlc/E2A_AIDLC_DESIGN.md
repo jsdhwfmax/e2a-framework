@@ -13,6 +13,12 @@
 | Date | 21 November 2026 (E2A v1.9.1: failure outcomes, Sections 6.2 and 10.3; E2A v1.2.0 and A2C v1.2.0 on 13 November 2026; baseline 8 November 2026) |
 | Status | Aligned to the current reference implementation |
 
+## Current implementation and release context
+
+The pipeline remains the controlled execution path after intake. A2C's optional engineering session can inspect an authorized repository snapshot and refine a versioned draft before handing approved work to the existing change path. Standalone pipeline, scaffold and change commands remain available without that session.
+
+Require fresh source and specification revisions before material work. Material work uses the exact approved action and existing change boundaries. Workflow status and verification evidence come from authoritative artifacts. Chat history provides context for discussion. See the [AI-DLC playbook](../../AIDLC_IMPLEMENTATION_PLAYBOOK.md) and [landing zone](../../AIDLC_LANDING_ZONE.md) for current invocation and deployment boundaries.
+
 ## 1. Introduction
 
 ### 1.1 Purpose
