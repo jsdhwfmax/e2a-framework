@@ -13,6 +13,12 @@
 | Date | 21 November 2026 (X-9 resolved: E2A v1.9.0 and v1.9.1, A2C v1.6.0; E2A v1.2.0 and A2C v1.2.0 on 13 November 2026; baseline 7 November 2026) |
 | Status | Baseline system design; cross-framework behaviour verified by an integration test over the real modules |
 
+## Current implementation and release context
+
+P0 bootstraps the workspace, G2C generates class and agent-layer artifacts when requested, and A2C generates or revises governed engineering artifacts. Applications supply domain logic, configuration and tests. E2A provides runtime contracts and governance. Consumers can compose optional adaptive orchestration and provider bindings independently of the build tools.
+
+Deterministic operations use direct capabilities. Adaptive reasoning gathers authorized evidence. BaseWorkflow owns controlled implementation and recovery where needed. LangChain agents use LangGraph internally. Custom graphs require a named execution requirement and preserve workflow authority. Engineering sessions keep repository revisions, approved specifications and execution outcomes authoritative in their own systems. Use the [compatibility guide](../../adaptive-compatibility.md) for current release combinations and the [AI-DLC playbook](../../AIDLC_IMPLEMENTATION_PLAYBOOK.md) for consumption paths.
+
 ## 1. Introduction
 
 ### 1.1 Purpose
