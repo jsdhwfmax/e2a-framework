@@ -389,11 +389,7 @@ The write side is fed by CDC, never by agents; the read side (`BaseRAGPipeline.r
 
 ### 8.1.5 Capacity and Backpressure at Tier Boundaries
 
-Every boundary between tiers is either a **synchronous bounded wait** — the caller holds a request open, the wait has a timeout and the deadline caps it, and a timeout is a typed rejection — or a **durable asynchronous backlog** — the work is accepted into a queue that survives a restart, redelivers on failure and dead-letters after a maximum number of attempts. Mixing the two is what turns a slow dependency into an outage: a synchronous wait with no bound becomes a thread pile-up, and a backlog with no dead-letter policy becomes a poison-message stall. The figure marks each boundary; the table gives its bound and what happens at saturation.
-
-![E2A capacity and backpressure at tier boundaries](images/capacity_backpressure.png)
-
-*Capacity and backpressure at tier boundaries. Solid arrows are synchronous waits that are bounded and rejected on timeout; dashed arrows are durable backlogs with redelivery and a dead-letter queue. A flag marks a domain that saturates independently behind its own bulkhead. Tier numbering and zones are unchanged from the high-level design flow above.*
+Every boundary between tiers is either a **synchronous bounded wait** — the caller holds a request open, the wait has a timeout and the deadline caps it, and a timeout is a typed rejection — or a **durable asynchronous backlog** — the work is accepted into a queue that survives a restart, redelivers on failure and dead-letters after a maximum number of attempts. Mixing the two is what turns a slow dependency into an outage: a synchronous wait with no bound becomes a thread pile-up, and a backlog with no dead-letter policy becomes a poison-message stall. The table below records the bound and saturation behavior at each boundary.
 
 | Boundary | Wait type | Bound (config key) | When saturated |
 |---|---|---|---|

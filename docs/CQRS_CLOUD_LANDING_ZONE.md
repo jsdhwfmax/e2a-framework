@@ -90,11 +90,7 @@ The topology reuses the three network zones and six compute tiers from [CLOUD_LA
 
 ### 3.5 Capacity, Ordering and Consistency per Boundary
 
-The tier numbering and zones above do not change. This section adds, for each boundary, how much work it admits, in what order, and how consistent the answer is. A solid arrow in the figure is a synchronous bounded wait; a dashed arrow is a durable backlog with redelivery and a dead-letter queue; a flag marks a component that saturates independently.
-
-![E2A CQRS capacity, ordering and consistency per boundary](images/cqrs_capacity_ordering.png)
-
-*Capacity, ordering and consistency per boundary. Command admission, the database and read pools, partitioned consumers and leased repair are each sized and bounded on their own; each Tier 3 component is labelled with its ordering and consistency guarantee.*
+The table below records admission bounds, ordering and consistency for each component in the tier model above.
 
 | Component | Capacity bound | Ordering | Consistency |
 |---|---|---|---|
