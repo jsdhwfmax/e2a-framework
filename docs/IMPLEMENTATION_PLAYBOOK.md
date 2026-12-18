@@ -416,12 +416,12 @@ How to Recognize a Split Point
 
 Worked Example: BaseRAGPipeline
 
-BaseRAGPipeline (Section 2.5) currently owns the full lifecycle implicitly: an implementation's _search_index() assumes documents are already chunked, embedded, and indexed by some other process. Made explicit, that upstream lifecycle splits cleanly into a second class:
+The shipped [RAG contracts](../reference/e2a/rag.py) separate query-time retrieval in BaseRAGPipeline from write-time ingestion in BaseIndexingPipeline. Retrieval uses documents already prepared for the index.
 
 | **Class**                                | **Owns**                                                                                                                                                             | **Public entry point** | **Typical deployment**                                                                                                |
 |------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------|-----------------------------------------------------------------------------------------------------------------------|
 | BaseRAGPipeline (existing)               | retrieve() — embed query, _search_index(), _rerank(), _evaluate_answer(). Query-time, synchronous, called on every agent request.                                 | retrieve()             | Request-path service, scales with query QPS (Section 3.2-style compute).                                              |
-| BaseIndexingPipeline (new, same pattern) | ingest() — _chunk_documents(), _embed_documents(), _write_index(). Write-time, usually batch or event-triggered, called on document upload/update, not per query. | ingest()               | Event-driven worker, scales with ingestion volume (Section 3.4-style decoupled worker), independent of query traffic. |
+| BaseIndexingPipeline (shipped) | ingest() — _chunk_documents(), _embed_documents(), _write_index(). Write-time, usually batch or event-triggered, called on document upload/update, not per query. | ingest()               | Event-driven worker, scales with ingestion volume (Section 3.4-style decoupled worker), independent of query traffic. |
 
 BaseIndexingPipeline follows the same shape as every other class in this playbook: one public entry point (ingest()), protected hooks a subclass overrides (_chunk_documents(), _embed_documents(), _write_index()), and the same six propagation fields threaded through — tenant_id in particular is just as critical here as in _search_index(), since a mis-scoped write is worse than a mis-scoped read.
 
