@@ -545,3 +545,21 @@ The three active portfolio projects directly instantiate this cloud landing zone
 Subham Gupta · Staff Architect & AI Architect · github.com/subhamviky
 
 E2A / A2C / P0 / G2C Framework Stack · June 2026
+
+## Optional adaptive workloads
+
+Treat AWS, Azure and GCP infrastructure mappings above as platform building
+blocks. Validate the application, region, store and model combination before
+claiming equivalent adaptive behavior.
+
+| Boundary | Implementation and evidence |
+|---|---|
+| Agent host and native inference | An application may host the optional orchestration package alongside E2A. Use the existing native provider profiles for model calls. Provider SDK replay and emulator evidence is profile-specific. The finance project's synthetic GCP evaluation has its own release record. |
+| Conversation history | The Python contract has in-memory and Firestore implementations. Firestore contract CI is emulator-backed. Existing AWS and Azure stores for claims, leases or messaging do not establish conversation adapters. |
+| Identity and access | Resolve workload and actor identity at ingress. Tenant and participant authorization, scoped reads, tool grants and redaction apply at application boundaries. Keep credentials in configured secret stores. Keep transport allowlists and service entitlements in the deployment configuration. |
+| Budgets and concurrency | Configure model admission, quotas, deadlines and per-turn budgets separately. A local admission namespace coordinates only one process. Separate workers can both infer before a stale conversation append is refused. |
+| Authoritative state | Persist claims, approvals and checkpoints independently. Durable outbox and broker behavior follow their own contracts. Keep original effect keys and correlate request, approval, execution and readback evidence across services. |
+| Recovery, cost and rollback | Exercise throttling, retries and ambiguous outcomes with offline and emulator fixtures first. Keep release pins aligned within each consumer. Disable adaptive entry points to roll back while preserving claims and audit evidence. Measure token and operating costs before extending budgets. |
+
+[Compatibility and rollback](adaptive-compatibility.md) ·
+[Provider evidence and limitations](https://github.com/subhamviky/e2a-managed-providers/blob/main/docs/CHALLENGES.md)

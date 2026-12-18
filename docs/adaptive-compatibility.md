@@ -1,4 +1,4 @@
-# R1 • Python adaptive contracts
+# Python adaptive contracts and compatibility
 
 V1.12.0 introduced opt-in contracts to E2A. The fixed agent and workflow paths remain the defaults. E2A v1.13.0 adds optional Firestore history in the adapters distribution. Applications select their own endpoints and provider transports. The core wheel has no new runtime dependency.
 
@@ -6,11 +6,11 @@ V1.12.0 introduced opt-in contracts to E2A. The fixed agent and workflow paths r
 
 | Consumer | Verified released pins |
 |---|---|
-| Python adaptive engine | E2A v1.15.0 and optional orchestration v0.3.0. The core remains vendor-neutral. |
-| Cloud adapters and managed providers | Use the E2A v1.15.0 source for the core and adapters subdirectory with managed providers v0.2.5. The package version of the adapter wheel can differ from the source tag. |
-| Finance Assistant | Its lock aligns the E2A core and Firestore adapters with orchestration v0.3.0 and optional managed providers v0.2.5. |
-| A2C v1.9.0 | The host and adaptive scaffolds use E2A v1.15.0. Interactive mode and generated adaptive projects pin orchestration v0.3.0. |
-| O2C, reconciliation and settlement audit | These consumers retain their verified E2A v1.11.0 sources. Java and DSA pins have no adaptive dependency. |
+| Current Python runtime pair | E2A v1.17.0 and optional orchestration v0.4.0. Orchestration pins that core and tests the released pair. |
+| A2C v1.9.1 and managed provider compatibility | E2A v1.16.0 and orchestration v0.3.1. Managed providers v0.2.6 pins core and adapter source v1.16.0, with adapter package v1.13.0. |
+| Finance Assistant | Its manifest and lock use E2A core and adapter source v1.15.0, orchestration v0.3.0 and optional managed providers v0.2.5. |
+| O2C, reconciliation and settlement audit | E2A core and adapter source v1.11.0, with optional managed providers v0.2.0. |
+| Java and DSA | Independent release and contract surfaces. Python adaptive features carry no Java parity claim. |
 
 Verify the actual consumer lock and run clean installation, emulator tests where applicable, and strict conformance before changing its pins.
 
@@ -77,7 +77,7 @@ Use `InMemoryConversationStore(retention_seconds=ttl, redact=policy_redactor)` f
 
 Load the authorized snapshot and call `compare_and_append(identity, conversation_id, snapshot.version, message)` with a stable message ID. A conflict requires a fresh authorized read. The application must serialize whole turns or reserve them before dispatch. A message append does not commit a workflow. Retain the turn-to-claim association outside chat, recover partial failures by querying that claim, and never replan on approval resume. Check an adapter with `e2a.port_contract.check_conversation_store(make)` where make accepts a clock.
 
-Compute `operation_digest` from the verified requester, registered operation, authoritative revision and complete sourced arguments. Use canonical minor units and include currency. Store the digest in a trusted immutable approval checkpoint. A digest alone grants no authority. Require independent approval, entitlement and quorum through the existing workflow. On resume call `verify_approval` with the original requester and a trusted current-state and per-source permission predicate. Reject changes, stale observations and missing authorization. Future observations are rejected by default. From E2A v1.16.1, trusted verifier code can pass `future_skew_seconds` from 0 to 5 for measured clock skew. The setting applies only to future observation timestamps. The maximum age, digest, current-state predicate and authorization still apply. Condition the actual write on the same revision. Keep the existing stable effect key and physical readback. Neither conversation history nor a model response confirms a write.
+Compute `operation_digest` from the verified requester, registered operation, authoritative revision and complete sourced arguments. Use canonical minor units and include currency. Store the digest in a trusted immutable approval checkpoint. A digest alone grants no authority. Enforce entitlement through the existing workflow. Require independent approval and quorum where the operation policy calls for them. On resume call `verify_approval` with the original requester and a trusted current-state and per-source permission predicate. Reject changes, stale observations and missing authorization. Future observations are rejected by default. From E2A v1.16.1, trusted verifier code can pass `future_skew_seconds` from 0 to 5 for measured clock skew. The setting applies only to future observation timestamps. The maximum age, digest, current-state predicate and authorization still apply. Condition the actual write on the same revision. Keep the existing stable effect key and physical readback. Neither conversation history nor a model response confirms a write.
 
 ## Prepared response evaluation
 

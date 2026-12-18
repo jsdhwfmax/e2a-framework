@@ -1504,3 +1504,19 @@ class AIDLCSagaCompensator:
 ---
 
 *E2A AI-DLC Implementation Playbook — Class Contracts & Scaffold · Subham Gupta, Staff Architect & AI Architect*
+
+## Interactive engineering and reviewed execution
+
+Use the A2C v1.9.1 [framework reference](https://github.com/subhamviky/a2c-framework/blob/v1.9.1/docs/A2C_FRAMEWORK_REFERENCE.md) for released host commands and arguments. Interactive investigation reads an authorized committed snapshot over versioned capabilities. The host owns source scope, redaction and evaluation. On a follow-up, check the selected source revision and authoritative artifacts before reusing conclusions.
+
+Keep an exploratory transcript, a versioned proposed specification and a
+reviewed change as separate records. Before handing work to the existing
+change command, confirm the exact plan and source revision. Revalidate affected
+evidence after a material requirement or repository change. Use the existing
+bounded verification and corrective execution for a reviewed plan. On recovery,
+consult the actual branch and committed provenance before continuing.
+
+The [engineering replay](https://github.com/subhamviky/enterprise-agentic-showcase/blob/main/data/recordings/engineering_aidlc.json)
+records an offline simulation from its pinned A2C revision. The
+[build transcript](https://github.com/subhamviky/enterprise-agentic-showcase/blob/main/data/studio/build_verification.txt)
+covers a separate template scaffold. Neither artifact is execution authority.
