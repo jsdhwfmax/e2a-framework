@@ -44,4 +44,4 @@ from .capability_resolution import (CapabilityReadTool, CapabilityReadUnavailabl
 from .paged_index import PagedIndex
 from .model_bootstrap import build_profile_llm
 
-__version__ = "1.17.0"
+__version__ = "1.18.0"

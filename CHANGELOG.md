@@ -2,9 +2,8 @@
 
 All notable changes to the E2A framework documents and reference code.
 
-## Unreleased
+## v1.18.0 • Shared paged index and profile bootstrap
 
-### Added
 - **`PagedIndex`** (`e2a.PagedIndex`): append-only paged id index on `BaseTransactionalStore`. Same keys (`{name}:head`, `{name}:page:{n}`), 0-based pages, compare-and-set and first-seen iteration dedup as the order-to-cash and settlement-audit copies. `append` still retries without a cap. See [ADR 0013](docs/engineering/adr/0013-share-paged-index-and-profile-bootstrap-by-composition.md).
 - **`build_profile_llm`**: explicit profile or `E2A_PROVIDER_PROFILE`, then one fresh simulated service or `bindings_from_profile(name).llm_service`. Core does not import managed providers; a caller may pass `bind_profile`.
 
