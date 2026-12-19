@@ -3,6 +3,10 @@
 
 > **Framework reference** — Repository: [github.com/subhamviky/e2a-framework](https://github.com/subhamviky/e2a-framework) · Reference implementation: [github.com/subhamviky/order-to-cash-agentic-ai](https://github.com/subhamviky/order-to-cash-agentic-ai) · Scaffold file: `e2a_base.py` — drop into any repo, inherit, override, run. · Document role: single, consolidated playbook. The Master Abstraction Reference defines WHAT the framework enforces; this Playbook defines HOW to implement it — including MCP server hosting and cross-class propagation as core, first-class content rather than addenda.
 
+## Current implementation and release context
+
+The current framework tag is `v1.18.0`. It adds the shared `PagedIndex` and `build_profile_llm`. The class contracts below remain the scaffold. Released consumer pins are in the [adaptive compatibility guide](adaptive-compatibility.md). The Java packages on this tag remain `1.11.0`.
+
 # 1. Purpose & Scope
 
 This playbook provides everything a developer needs to implement the E2A Architecture Framework in a new or existing repository: the complete, runnable scaffold file (e2a_base.py), method signature specifications for all primary abstract classes, configuration and environment variable resolution patterns, and a full worked example from inheritance through execution.
