@@ -1,5 +1,9 @@
 # E2A AI-DLC Implementation Playbook
 
+## Current implementation and release context
+
+The current framework tag is `v1.18.0`. This playbook's pipeline contracts are unchanged. A2C still pins its own E2A tag (`v1.16.0`) and was not moved with the application adoption.
+
 ### Implementation Playbook — Class Contracts & Scaffold, AI-DLC Profile
 
 |                     |                                                                                                                                                                                                          |
