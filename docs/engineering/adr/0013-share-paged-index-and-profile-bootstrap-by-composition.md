@@ -19,3 +19,7 @@ C. No new dependency, no consumer edit, no version bump in this change. `append`
 ## Consequences
 
 The next framework release that includes this is a minor version, because the public surface grows. Duplication remains until each consumer adopts it on its own upgrade. A bound retry cap is a separate change. Core still does not import `e2a_managed`.
+
+## Follow-up, not in this release
+
+`append` stays an unbounded compare-and-set loop. A later change may add an optional `max_attempts`, optional backoff, and an explicit result when the attempts are exhausted. The default must remain the current loop so existing callers, stored keys and page documents stay compatible. That change needs concurrency tests and a fault-injection test that the exhausted attempt does not commit a partial page. Consider it when production adoption, demonstrated contention, or a bounded-execution requirement shows up. Do not add it only to match a newer tag.
