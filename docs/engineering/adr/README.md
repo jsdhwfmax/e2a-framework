@@ -18,3 +18,4 @@ Template: [`0000-template.md`](0000-template.md).
 | [0010](0010-managed-providers-live-separate-repository.md) | Managed providers live in a separate repository behind vendor-neutral contracts | Accepted |
 | [0011](0011-e2a-java-is-versioned-equal-e2a-tag.md) | e2a-java is versioned equal to the E2A tag | Accepted |
 | [0012](0012-conformance-rules-governed-entry-points-are.md) | Conformance rules (governed entry points) are strict by default | Accepted |
+| [0013](0013-share-paged-index-and-profile-bootstrap-by-composition.md) | Share the paged index and profile bootstrap by composition; consumers stay on their copies | Accepted |
