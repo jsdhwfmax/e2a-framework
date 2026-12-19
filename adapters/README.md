@@ -52,18 +52,18 @@ Firestore and Cosmos DB share one implementation of the ports, `e2a_adapters.cas
 
 ## Install
 
-The version follows E2A. Install e2a-framework from its tag first, as every project already does:
+Install the core and adapter source from the same verified E2A Git tag. For v1.18.0, the core package is 1.18.0 and the adapter package remains 1.13.0. See the [current compatibility guide](../docs/adaptive-compatibility.md) before changing a consumer's pins:
 
 ```bash
-pip install "e2a-framework @ git+https://github.com/subhamviky/e2a-framework.git@v1.7.5" \
-            "e2a-adapters[aws] @ git+https://github.com/subhamviky/e2a-framework.git@v1.7.5#subdirectory=adapters"
+pip install "e2a-framework @ git+https://github.com/subhamviky/e2a-framework.git@v1.18.0" \
+            "e2a-adapters[aws] @ git+https://github.com/subhamviky/e2a-framework.git@v1.18.0#subdirectory=adapters"
 ```
 
 Poetry:
 
 ```toml
-"e2a-framework" = { git = "https://github.com/subhamviky/e2a-framework.git", tag = "v1.7.2" }
-"e2a-adapters" = { git = "https://github.com/subhamviky/e2a-framework.git", tag = "v1.7.2", subdirectory = "adapters", extras = ["aws"] }
+"e2a-framework" = { git = "https://github.com/subhamviky/e2a-framework.git", tag = "v1.18.0" }
+"e2a-adapters" = { git = "https://github.com/subhamviky/e2a-framework.git", tag = "v1.18.0", subdirectory = "adapters", extras = ["aws"] }
 ```
 
 ## DynamoDB
@@ -161,7 +161,7 @@ CI starts all three emulators.
 
 ## Firestore conversation history
 
-Use the GCP extra and the matching E2A v1.13.0 release. The other GCP ports
+Firestore conversation history was introduced in E2A v1.13.0. For a new install, use the GCP extra with the matching current core and adapter source tag documented above. The other GCP ports
 load independently. The application supplies the Firestore client, trusted identity
 and participant list. Resolve the subject and tenant at verified ingress. Generate a
 fresh conversation ID on the server and never recycle it for another conversation.
