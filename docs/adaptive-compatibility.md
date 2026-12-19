@@ -6,12 +6,11 @@ V1.12.0 introduced opt-in contracts to E2A. The fixed agent and workflow paths r
 
 | Consumer | Verified released pins |
 |---|---|
-| Current Python runtime pair | E2A v1.18.0 and optional orchestration v0.4.1. Orchestration pins that core. |
-| Managed providers | v0.2.7 pins core and adapter source v1.18.0. The published adapter package at that tag is v1.13.0. Its Gemini extra CI installs orchestration v0.4.1. v0.2.6 with orchestration v0.3.1 remains the pair for E2A v1.16.0. |
-| Finance assistant | E2A v1.18.0, orchestration v0.4.1 and optional managed providers v0.2.7. It still composes through `bindings_from_profile`. |
-| Order-to-cash, reconciliation and the settlement audit | E2A v1.18.0 and optional managed providers v0.2.7. Order-to-cash and the audit assistant re-export `PagedIndex`. Reconciliation uses `build_profile_llm` only. |
-| A2C v1.9.1 | Still pins E2A v1.16.0. This adoption did not move it. |
-| Java and DSA | The settlement ledger stays on e2a-java 1.11.0. Reconciliation keeps DSA v0.3.0. Order-to-cash and the audit assistant keep DSA v0.2.0. Python adaptive features carry no Java parity claim. |
+| Current Python runtime pair | E2A v1.17.0 and optional orchestration v0.4.0. Orchestration pins that core and tests the released pair. |
+| A2C v1.9.1 and managed provider compatibility | E2A v1.16.0 and orchestration v0.3.1. Managed providers v0.2.6 pins core and adapter source v1.16.0, with adapter package v1.13.0. |
+| Finance Assistant | Its manifest and lock use E2A core and adapter source v1.15.0, orchestration v0.3.0 and optional managed providers v0.2.5. |
+| O2C, reconciliation and settlement audit | E2A core and adapter source v1.11.0, with optional managed providers v0.2.0. |
+| Java and DSA | Independent release and contract surfaces. Python adaptive features carry no Java parity claim. |
 
 Verify the actual consumer lock and run clean installation, emulator tests where applicable, and strict conformance before changing its pins.
 

@@ -2,7 +2,7 @@
 
 ## Current implementation and release context
 
-Keep known command and query operations deterministic. If an adaptive caller proposes a command, validate its typed arguments and identity, check authorization and current domain state, and bind any required human approval to the exact operation. Use the service's durable idempotency boundary and reconcile a lost response with the same operation key. The inline scaffold illustrates the documented design. Check [current CQRS source](../reference/e2a_cqrs_base.py) before implementing a contract. The current framework tag is `v1.18.0`. These CQRS contracts are unchanged, and the Java packages on that tag remain `1.11.0`.
+Keep known command and query operations deterministic. If an adaptive caller proposes a command, validate its typed arguments and identity, check authorization and current domain state, and bind any required human approval to the exact operation. Use the service's durable idempotency boundary and reconcile a lost response with the same operation key. The inline scaffold illustrates the documented design. Check [current CQRS source](../reference/e2a_cqrs_base.py) before implementing a contract.
 
 ### Class Contracts & Scaffold Source — Deterministic CQRS Profile
 
