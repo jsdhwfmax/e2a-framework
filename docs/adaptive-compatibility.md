@@ -6,11 +6,24 @@ V1.12.0 introduced opt-in contracts to E2A. The fixed agent and workflow paths r
 
 | Consumer | Verified released pins |
 |---|---|
-| Current Python runtime pair | E2A v1.17.0 and optional orchestration v0.4.0. Orchestration pins that core and tests the released pair. |
-| A2C v1.9.1 and managed provider compatibility | E2A v1.16.0 and orchestration v0.3.1. Managed providers v0.2.6 pins core and adapter source v1.16.0, with adapter package v1.13.0. |
-| Finance Assistant | Its manifest and lock use E2A core and adapter source v1.15.0, orchestration v0.3.0 and optional managed providers v0.2.5. |
-| O2C, reconciliation and settlement audit | E2A core and adapter source v1.11.0, with optional managed providers v0.2.0. |
-| Java and DSA | Independent release and contract surfaces. Python adaptive features carry no Java parity claim. |
+| Current Python runtime pair | E2A framework tag `v1.18.0` and optional orchestration `v0.4.1`. Orchestration pins that core tag. |
+| Managed providers | `v0.2.7` pins the core and adapter Git sources at `v1.18.0`. The adapter package version at that tag remains `1.13.0`. Its Gemini extra CI installs orchestration `v0.4.1`. `v0.2.6` with orchestration `v0.3.1` remains the pair for E2A `v1.16.0`. |
+| Finance assistant | E2A `v1.18.0`, orchestration `v0.4.1` and optional managed providers `v0.2.7`. It composes through `bindings_from_profile`. |
+| Order-to-cash, reconciliation and the settlement audit | E2A `v1.18.0` and optional managed providers `v0.2.7`. Order-to-cash and the audit assistant re-export `PagedIndex`. Reconciliation uses `build_profile_llm` only. |
+| A2C | Still pins its own E2A tag (`v1.16.0` at the last check). This adoption did not move it. |
+| Java and DSA | The Java packages on the `v1.18.0` tag remain `1.11.0`. The settlement ledger stays there. DSA pins were not part of this adoption. Python adaptive features carry no Java parity claim. |
+
+`PagedIndex` and `build_profile_llm` are the public additions at `v1.18.0` ([ADR 0013](engineering/adr/0013-share-paged-index-and-profile-bootstrap-by-composition.md)):
+
+```python
+from e2a import PagedIndex, build_profile_llm
+
+index = PagedIndex(store, "approvals:acme")
+index.append("APR-1")
+service = build_profile_llm(None, make_simulated)
+```
+
+`store` is a `BaseTransactionalStore`. `make_simulated` returns a fresh simulated service. `None` reads `provider_profile`.
 
 Verify the actual consumer lock and run clean installation, emulator tests where applicable, and strict conformance before changing its pins.
 
