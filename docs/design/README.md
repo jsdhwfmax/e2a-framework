@@ -15,6 +15,8 @@ All four are aligned to E2A v1.2.0 (docs release v1.2.1); the core document's Se
 
 The Python files in `reference/` (the `e2a` package) remain the reference for line-level detail.
 
+**Concrete-agent implementation:** The [managed-providers Concrete Agents design](https://github.com/subhamviky/e2a-managed-providers/blob/main/docs/design/CONCRETE_AGENTS_DESIGN.md) is the authoritative application-level HLD/LLD, with business use cases, specialist/MCP/A2A workflows, testing and evidence gates. The [core E2A design](core/E2A_FRAMEWORK_DESIGN.md) now explains how these application responsibilities realize reusable E2A contracts. The framework and the application design have separate ownership; no live managed deployment is implied.
+
 ## Current Python extensions and design snapshots
 
 Use the [adaptive compatibility and rollout guide](../adaptive-compatibility.md),
