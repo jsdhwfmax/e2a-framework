@@ -19,6 +19,10 @@ P0 bootstraps the workspace, G2C generates class and agent-layer artifacts when 
 
 Deterministic operations use direct capabilities. Adaptive reasoning gathers authorized evidence. BaseWorkflow owns controlled implementation and recovery where needed. LangChain agents use LangGraph internally. Custom graphs require a named execution requirement and preserve workflow authority. Engineering sessions keep repository revisions, approved specifications and execution outcomes authoritative in their own systems. Use the [compatibility guide](../../adaptive-compatibility.md) for current release combinations and the [AI-DLC playbook](../../AIDLC_IMPLEMENTATION_PLAYBOOK.md) for consumption paths.
 
+## Concrete-agent implementation in the framework family
+
+The [Concrete Agents design](https://github.com/subhamviky/e2a-managed-providers/blob/main/docs/design/CONCRETE_AGENTS_DESIGN.md) demonstrates how a finance investigation specialist uses reusable E2A/managed-provider seams alongside application-owned tenant checks, evidence completeness, bounded tool/MCP selection, optional model reasoning, official A2A SDK delegation and deterministic read-only proposals. This is a **runtime application example**, not another P0/G2C/A2C generation phase. E2A retains reusable contracts; A2C generates service scaffolding where configured; the concrete application owns domain logic, evidence and approvals. Its local authenticated A2A tests do not establish deployed identity, durable tasks or production financial posting. See the [core design's concrete-agent section](../core/E2A_FRAMEWORK_DESIGN.md) for the ownership matrix and execution sequence.
+
 ## 1. Introduction
 
 ### 1.1 Purpose

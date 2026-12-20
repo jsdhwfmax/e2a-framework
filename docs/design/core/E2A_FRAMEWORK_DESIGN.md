@@ -19,6 +19,52 @@ The Python core release v1.18.0 keeps inference and orchestration vendor neutral
 
 The [local specialist delegate](../../../reference/e2a/agent_invocation.py) narrows a parent's grants and budget within the read-only agent lifecycle. Treat remote transport declarations and cross-service hand-off as separate deployment concerns. For current Python and adapter compatibility, opt-in async reads, conversation ownership, and the difference between modern LangChain execution and a custom graph, use the [adaptive compatibility guide](../../adaptive-compatibility.md). The numbered design sections retain their stated release context.
 
+
+## Concrete agents: application realization of E2A contracts (2026-12-20)
+
+### Motivation and boundary
+
+The core design defines reusable agent runtime, model, tool, retrieval, governance and execution contracts. The companion [Concrete Agents design](https://github.com/subhamviky/e2a-managed-providers/blob/main/docs/design/CONCRETE_AGENTS_DESIGN.md) explains **what a real application specialist must still implement**: domain evidence acquisition, pagination and completeness, tenant-scoped policy retrieval, bounded model-directed tool calls, specialist delegation, deterministic financial verification and read-only decision proposals. This is an application-level worked example, not an additional E2A kernel or a replacement for the contracts in this document.
+
+### High-level composition
+
+```mermaid
+flowchart LR
+  Caller[Finance investigation request] --> Policy[Trusted identity and capability policy]
+  Policy --> Specialist[Concrete finance specialist]
+  Specialist --> Tools[Bounded invoice tool / MCP gateway]
+  Specialist --> Retrieval[Tenant-scoped policy evidence]
+  Specialist --> Model[Optional model inference]
+  Tools --> Check[Deterministic evidence and finance validation]
+  Retrieval --> Check
+  Model --> Check
+  Check --> Proposal[Read-only proposal]
+  Proposal -.-> Commit[Separate approval and durable finance executor]
+```
+
+### Contract ownership and integration
+
+| Concern | E2A framework responsibility | Concrete-agent application responsibility | Evidence boundary |
+| --- | --- | --- | --- |
+| Capability selection | Reusable tool/agent orchestration and governance interfaces | Choose specialist versus MCP versus direct-tool policy based on goal, security and cost | Synthetic routing tests, not proof of full E2A registry wiring |
+| Tool execution | Tool service/MCP contracts and configured provider adapters | Invoice schema, pagination, trusted tenant, response completeness | Offline fixtures and mocked MCP JSON-RPC |
+| Model reasoning | Base LLM service and provider abstractions | Typed findings, bounded prompts, deterministic amount verification | Mocked model / fake Claude SDK; live inference not verified |
+| Retrieval | RAG interfaces and managed bindings | Active tenant policies, provenance, citations and insufficient-evidence behavior | Lexical offline RAG; mocked Bedrock KB client |
+| A2A delegation | Reusable delegation/orchestration seams | Specialist goal, correlated task and authorized evidence | Official SDK local signed-JWT interoperability, not deployed A2A |
+| Material financial effects | Governance, idempotency and execution control contracts | Independent approval, authoritative settlement write, audit | Concrete examples return proposals with zero ledger writes |
+
+### Low-level execution sequence and invariants
+
+1. Ingress establishes trusted principal, tenant, operation authorization and correlation ID; model output cannot override these.
+2. Capability policy chooses a specialist for a multi-step investigation or an allowlisted MCP/direct read for a bounded operation.
+3. The specialist gathers bounded invoice pages and policy documents; it marks partial, stale or unauthorized evidence as unusable.
+4. Optional model function calls are validated by host code before execution. Structured model conclusions are checked against authoritative currency/amount rules.
+5. The specialist emits an evidence-linked finding or insufficient-evidence result. The examples do not commit financial mutations.
+6. Production execution, if required, crosses a separate independently approved durable idempotent transaction boundary in the consuming application.
+
+**Do not conflate implementation layers.** The concrete examples exercise selected provider SDKs and protocols, but not every example routes through the E2A framework kernel. The [evidence ledger](https://github.com/subhamviky/e2a-managed-providers/blob/main/docs/design/CONCRETE_AGENT_EVIDENCE_LEDGER.md) distinguishes offline contract tests, mocked managed APIs, CI-backed authenticated A2A loopback and unverified live/deployed gates. Full requirements, module-level LLD, error taxonomy, testing and acceptance are owned by the linked concrete-agent design; this section records how the application realizes E2A's abstractions.
+
+
 ## 1. Introduction
 
 ### 1.1 Purpose
