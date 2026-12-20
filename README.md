@@ -1,5 +1,7 @@
 # E2A — Enterprise-to-Agentic Architecture Framework
 
+**Concrete agent application reference:** The [Concrete Agents design](https://github.com/subhamviky/e2a-managed-providers/blob/main/docs/design/CONCRETE_AGENTS_DESIGN.md) shows how finance specialists consume E2A contracts for bounded tool invocation, agent/MCP/direct routing, evidence validation and approval proposals. These examples demonstrate application responsibilities; they do not establish that every E2A governance seam is integrated in each example or that managed providers are deployed.
+
 ![E2A — Enterprise-to-Agentic Architecture Framework](docs/assets/e2a-banner.png)
 
 > **The runtime changes. The architectural responsibilities do not disappear.**
