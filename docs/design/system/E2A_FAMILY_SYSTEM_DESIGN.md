@@ -10,7 +10,7 @@
 | Document type | System Design Document (cross-framework HLD + interface contracts) |
 | Author | Subham Gupta, Principal Platform Architect |
 | Source baseline | `subhamviky/e2a-framework` `v1.2.0` (`reference/`); `subhamviky/a2c-framework` `v1.2.0`; baseline of the v1.1 sections: e2a-framework @ db49af1, a2c-framework @ 0caa2ac |
-| Date | 21 November 2026 (X-9 resolved: E2A v1.9.0 and v1.9.1, A2C v1.6.0; E2A v1.2.0 and A2C v1.2.0 on 13 November 2026; baseline 7 November 2026) |
+| Date | 21 December 2026 (changes after the build; concrete-agent evidence status); 21 November 2026 (X-9 resolved: E2A v1.9.0 and v1.9.1, A2C v1.6.0; E2A v1.2.0 and A2C v1.2.0 on 13 November 2026; baseline 7 November 2026) |
 | Status | Baseline system design; cross-framework behaviour verified by an integration test over the real modules |
 
 ## Current implementation and release context
@@ -19,9 +19,11 @@ P0 bootstraps the workspace, G2C generates class and agent-layer artifacts when 
 
 Deterministic operations use direct capabilities. Adaptive reasoning gathers authorized evidence. BaseWorkflow owns controlled implementation and recovery where needed. LangChain agents use LangGraph internally. Custom graphs require a named execution requirement and preserve workflow authority. Engineering sessions keep repository revisions, approved specifications and execution outcomes authoritative in their own systems. Use the [compatibility guide](../../adaptive-compatibility.md) for current release combinations and the [AI-DLC playbook](../../AIDLC_IMPLEMENTATION_PLAYBOOK.md) for consumption paths.
 
+**Changes after the build (A2C, unreleased: [a2c-framework#44](https://github.com/subhamviky/a2c-framework/pull/44)).** A2C writes standing context for managed coding agents from the request, and `aidlc-verify` checks every pull request, whoever wrote it, against the same boundaries `aidlc-change` keeps. This is a new boundary between the family and outside tools. Coding agents never call a framework; they change a repository, and the gate checks that change. See the [AI-DLC design document, Section 5.8](../aidlc/E2A_AIDLC_DESIGN.md).
+
 ## Concrete-agent implementation in the framework family
 
-The [Concrete Agents design](https://github.com/subhamviky/e2a-managed-providers/blob/main/docs/design/CONCRETE_AGENTS_DESIGN.md) demonstrates how a finance investigation specialist uses reusable E2A/managed-provider seams alongside application-owned tenant checks, evidence completeness, bounded tool/MCP selection, optional model reasoning, official A2A SDK delegation and deterministic read-only proposals. This is a **runtime application example**, not another P0/G2C/A2C generation phase. E2A retains reusable contracts; A2C generates service scaffolding where configured; the concrete application owns domain logic, evidence and approvals. Its local authenticated A2A tests do not establish deployed identity, durable tasks or production financial posting. Since 2026-12-21 the governed examples run through E2A's capability registry, an 81-case offline eval gate runs in CI, and a live Gemini API free-tier recording and a Cloud Run deployment are built for an owner run (both pending); see the managed-providers [concrete agents design](https://github.com/subhamviky/e2a-managed-providers/blob/main/docs/design/CONCRETE_AGENTS_DESIGN.md). See the [core design's concrete-agent section](../core/E2A_FRAMEWORK_DESIGN.md) for the ownership matrix and execution sequence.
+The [Concrete Agents design](https://github.com/subhamviky/e2a-managed-providers/blob/main/docs/design/CONCRETE_AGENTS_DESIGN.md) demonstrates how a finance investigation specialist uses reusable E2A/managed-provider seams alongside application-owned tenant checks, evidence completeness, bounded tool/MCP selection, optional model reasoning, official A2A SDK delegation and deterministic read-only proposals. This is a **runtime application example**, not another P0/G2C/A2C generation phase. E2A retains reusable contracts; A2C generates service scaffolding where configured; the concrete application owns domain logic, evidence and approvals. Its local authenticated A2A tests do not establish deployed identity, durable tasks or production financial posting. Since 2026-12-21 the governed examples run through E2A's capability registry, an 81-case offline eval gate runs in CI, a live Gemini API free-tier run was recorded on 2026-12-21 (CI replays it), and the authenticated A2A specialist ran once on Cloud Run on 2026-12-21 (five of five smoke steps, then torn down); see the managed-providers [concrete agents design](https://github.com/subhamviky/e2a-managed-providers/blob/main/docs/design/CONCRETE_AGENTS_DESIGN.md). See the [core design's concrete-agent section](../core/E2A_FRAMEWORK_DESIGN.md) for the ownership matrix and execution sequence.
 
 ## 1. Introduction
 
@@ -353,7 +355,7 @@ Build concurrency is bounded once, by `_BuildAdmission`; model concurrency is bo
 
 ### 11.3 Security
 
-Tenant isolation rests on `tenant_id` reaching every claim and every gateway call (SI-03). Credentials exist only at the gateway and the stores. Validation and entitlement run in `BaseValidationService` before workflows (SI-07).
+Tenant isolation rests on `tenant_id` reaching every claim and every gateway call (SI-03). Credentials exist only at the gateway and the stores. Validation and entitlement run in `BaseValidationService` before workflows (SI-07). After the build, every pull request passes A2C's `aidlc-verify` gate whoever wrote it (unreleased; AI-DLC design document, Section 5.8).
 
 ## 12. Rules for Changing an Interface
 
