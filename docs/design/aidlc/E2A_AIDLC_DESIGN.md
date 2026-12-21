@@ -10,7 +10,7 @@
 | Document type | Design Document (HLD + LLD) |
 | Author | Subham Gupta, Principal Platform Architect |
 | Source baseline | `subhamviky/e2a-framework` `v1.2.0` — `reference/ai_dlc_pipeline.py` and the shared contracts it imports through `e2a_base` from the `e2a` package; composes `subhamviky/a2c-framework` `v1.2.0` (G2C, P0 and A2C implementations) |
-| Date | 21 November 2026 (E2A v1.9.1: failure outcomes, Sections 6.2 and 10.3; E2A v1.2.0 and A2C v1.2.0 on 13 November 2026; baseline 8 November 2026) |
+| Date | 21 December 2026 (Section 5.8: changes after the build, A2C unreleased); 21 November 2026 (E2A v1.9.1: failure outcomes, Sections 6.2 and 10.3; E2A v1.2.0 and A2C v1.2.0 on 13 November 2026; baseline 8 November 2026) |
 | Status | Aligned to the current reference implementation |
 
 ## Current implementation and release context
@@ -18,6 +18,8 @@
 The pipeline remains the controlled execution path after intake. A2C's optional engineering session can inspect an authorized repository snapshot and refine a versioned draft before handing approved work to the existing change path. Standalone pipeline, scaffold and change commands remain available without that session.
 
 Require fresh source and specification revisions before material work. Material work uses the exact approved action and existing change boundaries. Workflow status and verification evidence come from authoritative artifacts. Chat history provides context for discussion. See the [AI-DLC playbook](../../AIDLC_IMPLEMENTATION_PLAYBOOK.md) and [landing zone](../../AIDLC_LANDING_ZONE.md) for current invocation and deployment boundaries.
+
+**After the build (Section 5.8, unreleased in A2C).** A generated service is changed later by people, by `aidlc-change` and by managed coding agents. A2C writes the agents' standing context from the request and gates every pull request with `aidlc-verify` ([a2c-framework#44](https://github.com/subhamviky/a2c-framework/pull/44)).
 
 ## 1. Introduction
 
@@ -245,6 +247,27 @@ No new field vocabulary was invented: the context panel is P0's `ScaffoldRequest
 | Telemetry | CloudWatch + X-Ray | Cloud Monitoring + Trace | Azure Monitor + App Insights |
 
 This mapping is vendor-neutral by design; a vendor-specific binding (for example language placement of control plane versus agent plane on one cloud) belongs in a separate companion document, not in this one.
+
+### 5.8 After the build: changes by people, `aidlc-change` and managed coding agents
+
+The profile ends when a verified repository is committed. Its rules have to hold for the service's whole life, not only for the build. Changes arrive from three kinds of author:
+
+- a person;
+- `aidlc-change`, which plans, edits and verifies with its own model and commits as the developer (A2C v1.5);
+- a managed coding agent such as Claude Code, OpenAI Codex, the GitHub Copilot coding agent or Gemini CLI.
+
+A2C covers the third without wrapping any vendor's tool. Its unreleased change ([a2c-framework#44](https://github.com/subhamviky/a2c-framework/pull/44)) adds two parts:
+
+| Part | What it does | Where it runs |
+|---|---|---|
+| Standing context (backlog B-4) | `aidlc-build` writes `AGENTS.md`, `CLAUDE.md` and Copilot instructions from the request: the service, the rules and the command that checks them. Recorded in the manifest, so `--upgrade` keeps them current | In the generated repository |
+| `aidlc-verify` | Path rules (A2C's records and declarations only in an A2C run, infrastructure only with a maintainer's allowance, never `.env` files), then the checks `aidlc-change` runs: compile, `e2a.conformance` against the merge base, secret scan, critic | A required CI check on every pull request (reusable GitHub workflow, GitLab job) |
+
+The gate is the same for every author, so the profile's guarantees do not depend on which tool wrote the change. It enforces E2A's own boundaries: no framework-owned method is overridden, and no provider SDK is used outside `_infer()`. It does not replace review or the project's tests. A field trial on payment-reconciliation-engine ([#39](https://github.com/subhamviky/payment-reconciliation-engine/pull/39), [#40](https://github.com/subhamviky/payment-reconciliation-engine/pull/40) and [#41](https://github.com/subhamviky/payment-reconciliation-engine/pull/41)) showed three outcomes:
+
+- an A2C upgrade held until a maintainer's label;
+- a hook-level fix by Claude Code passed;
+- a dependency added by hand passed the service's tests and failed the gate.
 
 ## 6. Data and Propagation Contracts
 
@@ -560,6 +583,7 @@ Fleet build capacity = replicas × `build_max_inflight`; per-tenant capacity = `
 | Generated source and secrets | Perimeter object store with no DMZ/internet route. |
 | Git access | Only from T5 through allow-listed egress. |
 | Generated code quality | Critics (≥ 0.75) and Phase C static scans and contract checks. |
+| Changes after the build | `aidlc-verify` on every pull request, whoever wrote it; the records and infrastructure allowances are maintainer-only labels (Section 5.8). |
 
 ### 11.4 Observability
 
@@ -653,6 +677,8 @@ The pipeline's phases, claims and Saga are unchanged. What changed underneath:
 
 The A2C, G2C and P0 Framework Design Documents (v1.2.0) describe these in full.
 
+Changes after the build (Section 5.8) are covered in `a2c-framework` by `smoke_test_verify.py` (29 checks, offline) and by the reconciliation field trial in GitHub CI. Both are unreleased; the A2C design document, Sections 5.10 and 8.11, has the details.
+
 ## Appendix A. Glossary
 
 | Term | Definition |
@@ -665,6 +691,8 @@ The A2C, G2C and P0 Framework Design Documents (v1.2.0) describe these in full.
 | Overload | Admission refused within the bound; retryable, not a failure. |
 | Orphaned artifact | A shared abstract class created by a build in this system whose reference set became empty. Deleted only when deletion is enabled and the creating build releases last. |
 | Smaller valid deliverable | Scaffold plus G2C classes kept when a later phase fails. |
+| Standing context | `AGENTS.md`, `CLAUDE.md` and Copilot instructions generated from the request; what a coding agent reads before it changes code. |
+| `aidlc-verify` | A2C's gate on a pull request, whoever wrote it (Section 5.8). |
 
 ## Appendix B. Traceability
 
