@@ -11,6 +11,21 @@ Detailed HLD and LLD documents for the E2A profiles and the family as a whole. E
 
 The P0, G2C and A2C documents are in the `a2c-framework` repository under `docs/design/`.
 
+### Family and consumer design documents in other repositories
+
+| Repository | Document (Markdown · PDF) | Read it for |
+|---|---|---|
+| e2a-orchestration | [Orchestration design](https://github.com/subhamviky/e2a-orchestration/blob/main/docs/design/E2A_ORCHESTRATION_DESIGN.md) · [PDF](https://github.com/subhamviky/e2a-orchestration/blob/main/docs/design/E2A_Orchestration_Design.pdf) | The optional adaptive LangChain evidence loop on E2A inference, logical capability reads, conversation turns and proposal dispatch |
+| a2c-framework | [P0](https://github.com/subhamviky/a2c-framework/blob/main/docs/design/p0/P0_FRAMEWORK_DESIGN.md) · [G2C](https://github.com/subhamviky/a2c-framework/blob/main/docs/design/g2c/G2C_FRAMEWORK_DESIGN.md) · [A2C](https://github.com/subhamviky/a2c-framework/blob/main/docs/design/a2c/A2C_FRAMEWORK_DESIGN.md), each with a PDF in its folder | Architecture to code: bootstrap, generation and governed engineering artifacts |
+| e2a-managed-providers | [Core design](https://github.com/subhamviky/e2a-managed-providers/blob/main/docs/design/core/E2A_MANAGED_PROVIDERS_CORE_DESIGN.md) · [PDF](https://github.com/subhamviky/e2a-managed-providers/blob/main/docs/design/core/E2A_Managed_Providers_Core_Design.pdf); [all provider designs](https://github.com/subhamviky/e2a-managed-providers/blob/main/docs/design/README.md) | Managed AI services behind E2A contracts, chosen by profile |
+| e2a-managed-providers | [Concrete agents design](https://github.com/subhamviky/e2a-managed-providers/blob/main/docs/design/CONCRETE_AGENTS_DESIGN.md) · [PDF](https://github.com/subhamviky/e2a-managed-providers/blob/main/docs/design/CONCRETE_AGENTS_DESIGN.pdf) | Application specialists consuming E2A: business case to evals |
+| enterprise-finance-genai-assistant | [Assistant design](https://github.com/subhamviky/enterprise-finance-genai-assistant/blob/main/docs/design/GENAI_ASSISTANT_DESIGN.md) · [PDF](https://github.com/subhamviky/enterprise-finance-genai-assistant/blob/main/docs/design/GenAI_Assistant_Design_Document.pdf) | The consuming GenAI application |
+| order-to-cash-agentic-ai | [O2C design](https://github.com/subhamviky/order-to-cash-agentic-ai/blob/main/docs/design/O2C_DESIGN.md) · [PDF](https://github.com/subhamviky/order-to-cash-agentic-ai/blob/main/docs/design/O2C_Design_Document.pdf) | Governed order workflows |
+| financial-settlement-platform | [Settlement design](https://github.com/subhamviky/financial-settlement-platform/blob/main/docs/design/SETTLEMENT_PLATFORM_DESIGN.md) · [PDF](https://github.com/subhamviky/financial-settlement-platform/blob/main/docs/design/Settlement_Platform_Design_Document.pdf) | Double-entry ledger, outbox, saga compensation |
+| payment-reconciliation-engine | [Reconciliation design](https://github.com/subhamviky/payment-reconciliation-engine/blob/main/docs/design/RECONCILIATION_DESIGN.md) · [PDF](https://github.com/subhamviky/payment-reconciliation-engine/blob/main/docs/design/Reconciliation_Design_Document.pdf) | Deterministic matching and replay-safe resolution |
+
+The core and family-system PDFs here predate the concrete-agent sections added to their Markdown in December 2026; read those sections in the Markdown.
+
 All four are aligned to E2A v1.2.0 (docs release v1.2.1); the core document's Section 15 summarises what v1.2 changed. The PlantUML diagrams share `common/style.puml`; the Graphviz diagrams carry their style inline. Render with `dot -Tpng -Gdpi=220 diagrams/<name>.dot -o images/<name>.png` and `java -jar plantuml.jar -tpng -o ../images diagrams/<name>.puml`.
 
 The Python files in `reference/` (the `e2a` package) remain the reference for line-level detail.

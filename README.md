@@ -715,7 +715,7 @@ If those answers do not justify additional infrastructure or abstractions, prefe
 
 ## 20. Full Framework Document & Reference Material
 
-- 📄 [E2A Framework document](docs/Subham_Gupta_E2A_Enterprise_Agentic_Framework.pdf)
+- 📄 [Design documents](docs/design/README.md) — HLD and LLD for the core, CQRS, AI-DLC and the family system, each as Markdown and PDF ([core design PDF](docs/design/core/E2A_Framework_Design_Document.pdf))
 - [`reference/mapping-tables.md`](reference/mapping-tables.md) — cross-runtime architectural mapping
 - [`docs/architecture-journey/`](docs/architecture-journey/README.md) — the reasoning behind the mappings, including [production engineering transferability](docs/architecture-journey/04-production-engineering-transferability.md)
 - [`reference/nfr-first-sequence.md`](reference/nfr-first-sequence.md) — NFR-first engineering sequence
