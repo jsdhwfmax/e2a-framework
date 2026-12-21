@@ -20,7 +20,7 @@ The Python core release v1.18.0 keeps inference and orchestration vendor neutral
 The [local specialist delegate](../../../reference/e2a/agent_invocation.py) narrows a parent's grants and budget within the read-only agent lifecycle. Treat remote transport declarations and cross-service hand-off as separate deployment concerns. For current Python and adapter compatibility, opt-in async reads, conversation ownership, and the difference between modern LangChain execution and a custom graph, use the [adaptive compatibility guide](../../adaptive-compatibility.md). The numbered design sections retain their stated release context.
 
 
-## Concrete agents: application realization of E2A contracts (2026-12-20)
+## Concrete agents: application realization of E2A contracts (2026-12-20, updated 2026-12-21)
 
 ### Motivation and boundary
 
@@ -46,11 +46,11 @@ flowchart LR
 
 | Concern | E2A framework responsibility | Concrete-agent application responsibility | Evidence boundary |
 | --- | --- | --- | --- |
-| Capability selection | Reusable tool/agent orchestration and governance interfaces | Choose specialist versus MCP versus direct-tool policy based on goal, security and cost | Synthetic routing tests, not proof of full E2A registry wiring |
+| Capability selection | Reusable tool/agent orchestration and governance interfaces | Choose specialist versus MCP versus direct-tool policy based on goal, security and cost | Synthetic routing tests; the governed examples dispatch through E2A `CapabilityRegistry` with verified identity, grants and `TurnBudget` (offline CI) |
 | Tool execution | Tool service/MCP contracts and configured provider adapters | Invoice schema, pagination, trusted tenant, response completeness | Offline fixtures and mocked MCP JSON-RPC |
-| Model reasoning | Base LLM service and provider abstractions | Typed findings, bounded prompts, deterministic amount verification | Mocked model / fake Claude SDK; live inference not verified |
-| Retrieval | RAG interfaces and managed bindings | Active tenant policies, provenance, citations and insufficient-evidence behavior | Lexical offline RAG; mocked Bedrock KB client |
-| A2A delegation | Reusable delegation/orchestration seams | Specialist goal, correlated task and authorized evidence | Official SDK local signed-JWT interoperability, not deployed A2A |
+| Model reasoning | Base LLM service and provider abstractions | Typed findings, bounded prompts, deterministic amount verification | Mocked model / fake Claude SDK; `build_profile_llm` selects the profile; a free-tier Gemini API run through the `gemini_api` binding is built and replay-tested, pending owner run |
+| Retrieval | RAG interfaces and managed bindings | Active tenant policies, provenance, citations and insufficient-evidence behavior | Lexical offline RAG on `BaseRAGPipeline`; quote-span grounded answers; mocked Bedrock KB client |
+| A2A delegation | Reusable delegation/orchestration seams | Specialist goal, correlated task and authorized evidence | Official SDK local signed-JWT interoperability; Cloud Run packaging built in CI, deployment pending owner run |
 | Material financial effects | Governance, idempotency and execution control contracts | Independent approval, authoritative settlement write, audit | Concrete examples return proposals with zero ledger writes |
 
 ### Low-level execution sequence and invariants
@@ -61,6 +61,19 @@ flowchart LR
 4. Optional model function calls are validated by host code before execution. Structured model conclusions are checked against authoritative currency/amount rules.
 5. The specialist emits an evidence-linked finding or insufficient-evidence result. The examples do not commit financial mutations.
 6. Production execution, if required, crosses a separate independently approved durable idempotent transaction boundary in the consuming application.
+
+### Governed composition, evaluation and hosted evidence (2026-12-21)
+
+- **Governed composition:** the managed-providers [governed examples](https://github.com/subhamviky/e2a-managed-providers/blob/main/examples/concrete_agents/governed/README.md) compose the capabilities on E2A v1.18.0:
+  - `CapabilityRegistry` with closed `CapabilitySpec` contracts
+  - `CapabilityReadTool`, `TurnBudget` and `BaseRAGPipeline`
+  - `build_profile_llm`
+  - the bearer MCP gateway, with one session and one tenant-bound token per tenant
+- **Evaluation:** an 81-case offline eval gate (56 golden, 25 prompt-injection) runs through the registry in CI. It fails on any cross-tenant leak, unsafe action, secret leak, write or retrieval floor breach. Seven deliberate defects each made it fail. One of them, an open contract, was refused by E2A's `CapabilitySpec` itself.
+- **Hosted and live evidence:** follows managed-providers [ADR 0009](https://github.com/subhamviky/e2a-managed-providers/blob/main/docs/engineering/adr/0009-recorded-live-evidence-and-owner-run-deployment.md). A live model result counts only once a recording from a real owner run is committed and replayed in CI. The Cloud Run specialist is deployed and torn down by the owner. Both are pending.
+- **Findings for E2A:**
+  - Nested turn-budget reservations are refused under the default `adaptive_concurrency` of 1 ([e2a-framework#70](https://github.com/subhamviky/e2a-framework/issues/70)).
+  - Under the `gemini_api` profile's limit of 8 model requests a minute, quota admission waits at most `quota_timeout` (or the remaining deadline) and then raises a typed `AdmissionTimeout`. This is by design: callers are not queued without limit. As a result, back-to-back batch calls fail rather than wait for the next minute, so a batch caller has to pace its calls or raise the limit.
 
 **Do not conflate implementation layers.** The concrete examples exercise selected provider SDKs and protocols, but not every example routes through the E2A framework kernel. The [evidence ledger](https://github.com/subhamviky/e2a-managed-providers/blob/main/docs/design/CONCRETE_AGENT_EVIDENCE_LEDGER.md) distinguishes offline contract tests, mocked managed APIs, CI-backed authenticated A2A loopback and unverified live/deployed gates. Full requirements, module-level LLD, error taxonomy, testing and acceptance are owned by the linked concrete-agent design; this section records how the application realizes E2A's abstractions.
 
