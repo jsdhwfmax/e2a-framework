@@ -267,6 +267,7 @@ E2A_CONFIG: Dict[str, ConfigKey] = {c.key: c for c in [
     _k('slow_wait_threshold_seconds', 'SLOW_WAIT_THRESHOLD_SECONDS', 0.5, float, 'Concurrency observability', 'permit / pool / bulkhead waits above this are logged at WARN'),
     _k('queue_age_slo_seconds', 'QUEUE_AGE_SLO_SECONDS', 60.0, float, 'Concurrency observability', 'oldest-message age above this is an SLO breach signal'),
 ]}
+_CORE_KEYS = frozenset(E2A_CONFIG)     # v1.19.0: what E2A itself registers (e2a.config_schema exports these)
 
 
 def _same_cast(a, b, default) -> bool:

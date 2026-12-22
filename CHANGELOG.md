@@ -2,6 +2,29 @@
 
 All notable changes to the E2A framework documents and reference code.
 
+## v1.19.0 • The configuration schema
+
+- **`e2a.config_schema`** and its export, [`schema/e2a-config.schema.json`](schema/e2a-config.schema.json): E2A's settings and profile format as one machine-readable document. It holds:
+  - **keys:** the 156 keys E2A and its bundled simulated model register, with type, default, environment variable, group, reader, per-class defaults, and whether each is secret or holds an object;
+  - **profile:** fields, seams, binding pattern, shipped profiles, and a JSON Schema;
+  - **scopes:** labels and unscopable keys;
+  - **rules:** 9 that E2A refuses (each naming the code and carrying an example), 2 warnings and 2 checks of the builder's own;
+  - **presets:** three ready profiles and config dicts.
+- **Commands:** `python -m e2a.config_schema export FILE` writes the document; `check profile|config FILE` checks a file.
+- **`tests/test_config_schema.py`** (19 tests):
+  - the export is current, and read from the code;
+  - every preset is accepted by the code;
+  - every error rule's example is refused by the code it names;
+  - the warnings match what the code does;
+  - the export does not change when a project registers its own keys.
+- **Two facts the tests pin down:**
+  - A profile that `extends` another needs no `provider`: it inherits it.
+  - A profile `config` key that is not registered is kept and never read, so a typo there is silent. The schema reports it as a warning. A config dict's typo is caught by `unknown_config_keys`.
+- **Small supporting changes:**
+  - `e2a.config` records the keys it defines (`_CORE_KEYS`), so the export does not depend on what else was imported;
+  - `e2a_simulated_llm` names its two keys `CONFIG_KEYS`.
+- For the showcase's configuration builder: it reads this document and imports no framework code.
+
 ## v1.18.0 • Shared paged index and profile bootstrap
 
 - **`PagedIndex`** (`e2a.PagedIndex`): append-only paged id index on `BaseTransactionalStore`. Same keys (`{name}:head`, `{name}:page:{n}`), 0-based pages, compare-and-set and first-seen iteration dedup as the order-to-cash and settlement-audit copies. `append` still retries without a cap. See [ADR 0013](docs/engineering/adr/0013-share-paged-index-and-profile-bootstrap-by-composition.md).
