@@ -6,7 +6,7 @@
 
 > **The runtime changes. The architectural responsibilities do not disappear.**
 
-E2A is a vendor-neutral architecture framework for applying enterprise engineering discipline to Agentic AI systems.
+E2A is a vendor-neutral architecture framework for applying enterprise engineering discipline to Agentic AI systems. [The challenges it handles, at a glance](#challenges-handled-at-a-glance).
 
 It focuses on the boundary where probabilistic reasoning meets deterministic enterprise execution: identity, tenancy, policy, state, tools, systems of record, reliability, observability, cost, evaluation, and confirmed physical outcomes.
 
@@ -17,6 +17,67 @@ It focuses on the boundary where probabilistic reasoning meets deterministic ent
 > **In one sentence.** E2A is the runtime layer of a reusable engineering platform that turns business and architectural requirements into governed, AI-enabled applications: reusable execution contracts, cloud adapters, deterministic transaction boundaries and automated verification. Its siblings generate the projects (A2C, G2C, P0), bind the model providers (e2a-managed-providers) and supply algorithms (DSA); [the family at a glance](https://github.com/subhamviky/subhamviky#the-framework-family-at-a-glance).
 
 For a read-only walkthrough of how applications consume E2A contracts, orchestration and A2C, see the [Agent Framework Studio](https://enterprise-agentic-showcase-cvbpnzmp8t3d5r8s8eoz7j.streamlit.app/framework-studio). It does not import or run the frameworks.
+
+## Challenges handled at a glance
+
+**E2A is a framework for building enterprise agentic AI services.** It handles the cross-cutting challenges, so a service's own code holds only its business logic:
+- the **distributed-system** ones: idempotency, consistency, concurrency, capacity, availability, identity and tenancy, observability;
+- the **AI-specific, probabilistic** ones: grounding, structured output, injection, data leakage, tool authority, cost and loop limits, evaluation.
+
+Each row names the class or method that does the work and a test that exercises it. Python throughout; e2a-java implements the idempotency claim, governance stages, identity at ingress, workflow steps, `Deadline` and `PhysicalOutcome`. The [core design document, Appendix D](docs/design/core/E2A_FRAMEWORK_DESIGN.md#appendix-d-challenges-handled-traceability) links each row to its specification.
+
+**Find your concern:** reliability and SRE → A1–A3, A11–A12 · data integrity → A4–A7 · capacity → A8–A10 · security → A13–A14, B5–B7 · FinOps → B8–B10 · AI quality → B1–B4, B12 · the model-to-action boundary → C.
+
+**A. Distributed-system challenges (deterministic)**
+
+| # | Challenge | How E2A handles it | Proof |
+|---|---|---|---|
+| A1 | A retried or duplicated request acts twice | `BaseIdempotencyStore.claim / complete / fail`; the workflow derives the key | [port contract](tests/test_port_contract.py) |
+| A2 | Retry storms, blind retries | One retry rule (`is_retryable`, `classify_error`); model retries honour `Retry-After` within the `Deadline` | [test_v151](tests/test_v151.py), [test_v190](tests/test_v190.py) |
+| A3 | A failing dependency takes the service down | `CircuitBreaker` (an outage opens it, throttling does not), `Bulkhead`, `ResiliencePolicy` | [test_v151](tests/test_v151.py), [smoke](reference/smoke_test_concurrency.py) |
+| A4 | Lost updates | Versioned writes: `get_versioned` / `put_if_version`, else `ConcurrencyConflict` | [port contract](tests/test_port_contract.py), [smoke](reference/smoke_test_cqrs_concurrency.py) |
+| A5 | A state change and its event diverge | `put_if_version(..., outbox=[…])` in one commit; `BrokerOutboxSweeper` publishes each record once | [test_v173](tests/test_v173.py) |
+| A6 | At-least-once delivery | `IdempotentConsumer.consume / settle`: exactly-once effects, dead letter after too many deliveries | [test_v170](tests/test_v170.py) |
+| A7 | Two workers on one job | Leases with fencing tokens (`BaseDistributedLock`); an expired claim is taken over | [port contract](tests/test_port_contract.py), [test_v170](tests/test_v170.py) |
+| A8 | Overload, one tenant starving the others | `InflightLimiter` / `CapacityStage`, per-tenant permits, `validate_capacity`; a bounded wait, then a typed `AdmissionTimeout` or `BulkheadFullError` | [test_governance_stages](tests/test_governance_stages.py), [smoke](reference/smoke_test_concurrency.py) |
+| A9 | Cache stampede | `BaseCacheStore.get_or_load` (single flight) | [smoke](reference/smoke_test_concurrency.py) |
+| A10 | Slow paths | A `Deadline` per request; `max_latency` raises `NFRViolationError` | [test_governance_stages](tests/test_governance_stages.py) |
+| A11 | A crash in the middle of a workflow | `BaseCheckpointStore`; `BaseWorkflow.resume` (refuses a changed definition) | [port contract](tests/test_port_contract.py), [test_workflow_steps](tests/test_workflow_steps.py) |
+| A12 | A timeout after a possible commit | `PhysicalOutcome.UNKNOWN` parks the key; `BaseReconciliationService.reconcile` asks the system of record; never a blind retry | [smoke](reference/smoke_test_concurrency.py) |
+| A13 | A spoofed tenant or caller | `ClaimMapIdentityResolver` takes the tenant from verified claims, not the body; `require_roles` per action | [test_v170](tests/test_v170.py), [test_v180](tests/test_v180.py) |
+| A14 | Secrets in code or configuration | The literal-secret rule; `BaseCredentialProvider`; the release gate's `scan_secrets` | [test_v170](tests/test_v170.py), [test_release_gate](tests/test_release_gate.py) |
+| A15 | Not knowing what happened, or what it cost | `BaseObservability.record_telemetry / record_inference`; every model result carries its cost | [test_v161](tests/test_v161.py) |
+| A16 | Code that bypasses the governed path | One public entry point per class (`run`, `execute`); the `e2a.conformance` kit | [test_conformance](tests/test_conformance.py) |
+| A17 | Vendor lock-in | Ports and profiles (`e2a.bindings`); every adapter passes the same contract; no vendor import in the core | [test_neutrality](tests/test_neutrality.py) |
+
+**B. AI-specific challenges (probabilistic)**
+
+| # | Challenge | How E2A handles it | Proof |
+|---|---|---|---|
+| B1 | An answer its sources do not support | `BaseRAGPipeline.evaluate_answer`; the `grounded` scorer | [test_entry_points](tests/test_entry_points.py) |
+| B2 | Malformed structured output | `schema_errors` on every structured result; strict mode raises `StructuredOutputInvalid` | [test_v161](tests/test_v161.py) |
+| B3 | A low-confidence answer | `BaseAgent._evaluate_output` against the minimum confidence, then `_fallback` | [test_adaptive_contracts](tests/test_adaptive_contracts.py), [test_v160](tests/test_v160.py) |
+| B4 | The model refuses | A typed `ModelRefusal`: not failed, not retried, routed to the fallback | [test_v160](tests/test_v160.py) |
+| B5 | Prompt injection | `FirewallStage` before any model call; classifier guardrails (`ManagedGuardrailStage`) fail closed | [test_governance_stages](tests/test_governance_stages.py), [test_v161](tests/test_v161.py) |
+| B6 | Sensitive data reaching the model or the user | `_redact_sensitive` before the model (card and IBAN numbers checksum-validated); `RedactionStage` on responses | [test_governance_stages](tests/test_governance_stages.py), [test_v175](tests/test_v175.py) |
+| B7 | The model reaches a tool it should not | `ReadAccess` / `ModifyAccess`, the engine's tool policy (`ToolDenied`); delegated runtimes are read-only (`MaterialToolRefused`) | [test_governance_stages](tests/test_governance_stages.py), [test_v161](tests/test_v161.py) |
+| B8 | Runaway loops and cost | `TurnBudget` (`BudgetExceeded`), `TokenBudgetStage`, `SpecialistModelBudget`, a delegated turn limit | [test_adaptive_contracts](tests/test_adaptive_contracts.py), [test_agent_invocation](tests/test_agent_invocation.py) |
+| B9 | The context window and repeated questions | `_manage_context_budget`; a semantic cache (`_check_semantic_cache`) | [smoke](reference/smoke_test_llm_service.py) |
+| B10 | One tenant exhausting the provider's quota | Per-tenant permits; a throttle lowers the pod's share, which then recovers | [test_v161](tests/test_v161.py), [smoke](reference/smoke_test_concurrency.py) |
+| B11 | Providers that behave differently | Canonical `Message` / `ModelResult`; declared capabilities (`capabilities_of`); `check_llm_service` on every adapter; failure routes | [test_v160](tests/test_v160.py), [test_v161](tests/test_v161.py) |
+| B12 | Quality regressions | `e2a.evals` scorers and online evaluators; `ProjectReleaseGate` blocks the release | [test_v190](tests/test_v190.py), [test_release_gate](tests/test_release_gate.py) |
+
+**C. Where they meet: the model proposes, deterministic code decides and confirms**
+
+| # | Challenge | How E2A handles it | Proof |
+|---|---|---|---|
+| C1 | The model chooses an action | `IntentRouter`: rules suggest a route, only trusted bindings dispatch it; low confidence asks to clarify | [test_adaptive_contracts](tests/test_adaptive_contracts.py) |
+| C2 | A material action without consent | `ApprovalStage` raises `ApprovalRequired` and the workflow pauses | [test_governance_stages](tests/test_governance_stages.py) |
+| C3 | A stale or altered approval | `verify_approval` compares the `operation_digest` with current facts | [test_adaptive_contracts](tests/test_adaptive_contracts.py) |
+| C4 | Success claimed, not proven | `BaseAgent._confirm` returns a `PhysicalOutcome` from the system of record; the model's word is not evidence | [test_async_access](tests/test_async_access.py), [smoke](reference/smoke_test_concurrency.py) |
+
+These are tested contracts in a reference implementation with synthetic data, not a claim of production readiness; the [claim classification](#18-claim-classification) explains each evidence level.
+
 
 ## Install
 
