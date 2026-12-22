@@ -1,0 +1,2004 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "E2A configuration schema",
+  "schema_version": "1.0",
+  "since": "e2a-framework v1.19.0",
+  "description": "E2A: the configuration registry and the profile format, machine-readable (v1.19.0).",
+  "resolution_order": [
+    "keyword argument",
+    "config dict (scopes overlay here)",
+    "environment variable",
+    "profile config",
+    "per-class default",
+    "default"
+  ],
+  "groups": [
+    "Common",
+    "Bindings",
+    "LLM service",
+    "Governance",
+    "Adaptive",
+    "Pipeline",
+    "Messaging",
+    "Identity",
+    "Engines (object references)",
+    "Evaluation",
+    "Validation",
+    "Agents",
+    "Multimodal",
+    "RAG",
+    "Tools / MCP",
+    "Workflow / Pipeline",
+    "Deadlines",
+    "Resilience",
+    "Pools / capacity",
+    "Async workers",
+    "Leases",
+    "Cache",
+    "Build (AI-DLC)",
+    "Concurrency observability"
+  ],
+  "keys": [
+    {
+      "key": "io_config_prefix",
+      "type": "string",
+      "group": "Common",
+      "env": "IO_CONFIG_PREFIX",
+      "default": "io_",
+      "used_by": "_resolve_io_config()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "provider_profile",
+      "type": "string",
+      "group": "Bindings",
+      "env": "E2A_PROVIDER_PROFILE",
+      "default": null,
+      "used_by": "e2a.bindings.bindings_from_profile() \u2014 the profile name or path",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "profile_settings",
+      "type": "object",
+      "group": "Bindings",
+      "env": null,
+      "default": null,
+      "used_by": "resolve_config() \u2014 the profile layer, below env (filled by e2a.bindings)",
+      "registered_by": "e2a",
+      "unscopable": true
+    },
+    {
+      "key": "required_capabilities",
+      "type": "array",
+      "group": "Bindings",
+      "env": "E2A_REQUIRED_CAPABILITIES",
+      "default": [],
+      "used_by": "Bindings.verify() \u2014 capabilities the deployment relies on",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "provider_options",
+      "type": "object",
+      "group": "Bindings",
+      "env": "E2A_PROVIDER_OPTIONS",
+      "default": {},
+      "used_by": "provider transports only \u2014 {provider: {vendor parameters}}, never read by base classes",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "credential_provider",
+      "type": "string",
+      "group": "Bindings",
+      "env": null,
+      "default": null,
+      "used_by": "BaseToolService \u2014 a BaseCredentialProvider (object reference); default: auth_token",
+      "registered_by": "e2a",
+      "object": true
+    },
+    {
+      "key": "dlp_patterns",
+      "type": "array",
+      "group": "LLM service",
+      "env": "E2A_DLP_PATTERNS",
+      "default": [],
+      "used_by": "v1.6.0: extra egress DLP patterns [{name, regex, validator?}], compiled at construction",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "injection_patterns",
+      "type": "array",
+      "group": "LLM service",
+      "env": "E2A_INJECTION_PATTERNS",
+      "default": [],
+      "used_by": "v1.6.0: extra prompt-injection patterns [{name, regex}], compiled at construction",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "dlp_patterns_replace",
+      "type": "boolean",
+      "group": "LLM service",
+      "env": "E2A_DLP_PATTERNS_REPLACE",
+      "default": false,
+      "used_by": "v1.6.0: true replaces the built-in DLP patterns instead of adding to them",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "model_routes",
+      "type": "array",
+      "group": "LLM service",
+      "env": "E2A_MODEL_ROUTES",
+      "default": [],
+      "used_by": "v1.6.1: [{on: [error kinds | \"refusal\"], to: model_id, llm_service: seam, max_attempts}] \u2014 answer a failure or refusal with another model, once",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "structured_output_strict",
+      "type": "boolean",
+      "group": "LLM service",
+      "env": "E2A_STRUCTURED_OUTPUT_STRICT",
+      "default": false,
+      "used_by": "v1.6.1: true makes a structured result that fails its schema FAILED (StructuredOutputInvalid); false only marks it",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "reasoning_effort",
+      "type": "string",
+      "group": "LLM service",
+      "env": "LLM_REASONING_EFFORT",
+      "default": null,
+      "used_by": "v1.6.1: minimal | low | medium | high | max; providers map it to their own control",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "model_price_table",
+      "type": "object",
+      "group": "LLM service",
+      "env": "E2A_MODEL_PRICE_TABLE",
+      "default": {},
+      "used_by": "v1.6.1: {model_id: {input_per_mtok, output_per_mtok, cache_read_per_mtok}} USD \u2014 sets cost_usd on results",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "quota_authority",
+      "type": "string",
+      "group": "LLM service",
+      "env": "E2A_QUOTA_AUTHORITY",
+      "default": "e2a",
+      "used_by": "v1.6.1: e2a (the pod token bucket admits) | gateway (a gateway enforces quota; E2A skips its bucket, keeps concurrency)",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "admission_throttle_decay",
+      "type": "number",
+      "group": "LLM service",
+      "env": "E2A_ADMISSION_THROTTLE_DECAY",
+      "default": 0.5,
+      "used_by": "v1.6.1: a provider throttle multiplies the pod admission share by this",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "admission_throttle_floor",
+      "type": "number",
+      "group": "LLM service",
+      "env": "E2A_ADMISSION_THROTTLE_FLOOR",
+      "default": 0.1,
+      "used_by": "v1.6.1: the lowest admission share after throttles",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "admission_recovery_seconds",
+      "type": "number",
+      "group": "LLM service",
+      "env": "E2A_ADMISSION_RECOVERY_SECONDS",
+      "default": 60.0,
+      "used_by": "v1.6.1: seconds for the share to recover linearly to 1 after a throttle",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "guardrail_fields",
+      "type": "array",
+      "group": "Governance",
+      "env": "GUARDRAIL_FIELDS",
+      "default": [
+        "query"
+      ],
+      "used_by": "v1.6.1: ManagedGuardrailStage \u2014 state fields the classifier screens",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "guardrail_fail_open",
+      "type": "boolean",
+      "group": "Governance",
+      "env": "GUARDRAIL_FAIL_OPEN",
+      "default": false,
+      "used_by": "v1.6.1: true lets a request through when the classifier cannot answer (default: refuse)",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "adaptive_model_calls",
+      "type": "integer",
+      "group": "Adaptive",
+      "env": "ADAPTIVE_MODEL_CALLS",
+      "default": 4,
+      "used_by": "Per-turn limit for model_calls",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "adaptive_tool_calls",
+      "type": "integer",
+      "group": "Adaptive",
+      "env": "ADAPTIVE_TOOL_CALLS",
+      "default": 8,
+      "used_by": "Per-turn limit for tool_calls",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "adaptive_tokens",
+      "type": "integer",
+      "group": "Adaptive",
+      "env": "ADAPTIVE_TOKENS",
+      "default": 8192,
+      "used_by": "Per-turn limit for tokens",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "adaptive_cost_micros",
+      "type": "integer",
+      "group": "Adaptive",
+      "env": "ADAPTIVE_COST_MICROS",
+      "default": 100000,
+      "used_by": "Per-turn limit for cost_micros",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "adaptive_seconds",
+      "type": "integer",
+      "group": "Adaptive",
+      "env": "ADAPTIVE_SECONDS",
+      "default": 30,
+      "used_by": "Per-turn limit for seconds",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "adaptive_concurrency",
+      "type": "integer",
+      "group": "Adaptive",
+      "env": "ADAPTIVE_CONCURRENCY",
+      "default": 1,
+      "used_by": "Per-turn limit for concurrency",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "adaptive_delegation_calls",
+      "type": "integer",
+      "group": "Adaptive",
+      "env": "ADAPTIVE_DELEGATION_CALLS",
+      "default": 8,
+      "used_by": "Per-turn limit for delegated specialist invocations",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "adaptive_depth",
+      "type": "integer",
+      "group": "Adaptive",
+      "env": "ADAPTIVE_DEPTH",
+      "default": 6,
+      "used_by": "Per-turn limit for depth",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "delegated_max_turns",
+      "type": "integer",
+      "group": "LLM service",
+      "env": "DELEGATED_MAX_TURNS",
+      "default": 8,
+      "used_by": "v1.6.1: DelegatedRuntime \u2014 most tool round-trips in one managed session",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "artifact_matrix",
+      "type": "array",
+      "group": "Pipeline",
+      "env": "E2A_ARTIFACT_MATRIX",
+      "default": [],
+      "used_by": "v1.6.1: BasePipeline \u2014 the images to build (empty: the default matrix)",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "secret_scan_paths",
+      "type": "array",
+      "group": "Pipeline",
+      "env": "E2A_SECRET_SCAN_PATHS",
+      "default": [
+        "src"
+      ],
+      "used_by": "v1.6.1: BasePipeline built-in secret scan roots ([] turns it off)",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "consumer_batch_size",
+      "type": "integer",
+      "group": "Messaging",
+      "env": "E2A_CONSUMER_BATCH_SIZE",
+      "default": 10,
+      "used_by": "v1.7.0: IdempotentConsumer / BrokerOutboxSweeper \u2014 messages or records per batch",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "consumer_wait_seconds",
+      "type": "number",
+      "group": "Messaging",
+      "env": "E2A_CONSUMER_WAIT_SECONDS",
+      "default": 0.0,
+      "used_by": "v1.7.0: IdempotentConsumer.consume() \u2014 long-poll wait for a batch",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "consumer_max_deliveries",
+      "type": "integer",
+      "group": "Messaging",
+      "env": "E2A_CONSUMER_MAX_DELIVERIES",
+      "default": 5,
+      "used_by": "v1.7.0: a message delivered more often is dead-lettered (0 = no limit; brokers without a count are not limited)",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "consumer_resume_expired",
+      "type": "boolean",
+      "group": "Messaging",
+      "env": "E2A_CONSUMER_RESUME_EXPIRED",
+      "default": false,
+      "used_by": "v1.7.2: true when the handler confirms what is already done itself (resumable): a redelivery may take over a claim whose owner stopped, instead of dead-lettering it for reconcile()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "consumer_retry_delay_seconds",
+      "type": "number",
+      "group": "Messaging",
+      "env": "E2A_CONSUMER_RETRY_DELAY_SECONDS",
+      "default": 5.0,
+      "used_by": "v1.7.0: a retried or deferred message becomes visible again after this",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "identity_claim_map",
+      "type": "object",
+      "group": "Identity",
+      "env": "E2A_IDENTITY_CLAIM_MAP",
+      "default": {},
+      "used_by": "v1.7.0: {tenant_id, subject, roles, issuer: claim name or dotted path} \u2014 the identity provider's claim names",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "identity_trusted_issuers",
+      "type": "array",
+      "group": "Identity",
+      "env": "E2A_IDENTITY_TRUSTED_ISSUERS",
+      "default": [],
+      "used_by": "v1.7.0: issuers accepted by BaseIdentityResolver (empty: any issuer the gateway verified)",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "identity_tenant_map",
+      "type": "object",
+      "group": "Identity",
+      "env": "E2A_IDENTITY_TENANT_MAP",
+      "default": {},
+      "used_by": "v1.7.0: external tenant id (an Entra directory id) -> E2A tenant_id",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "identity_tenants_from_roles",
+      "type": "string",
+      "group": "Identity",
+      "env": "E2A_IDENTITY_TENANTS_FROM_ROLES",
+      "default": "",
+      "used_by": "v1.8.0 (SI-01): for service callers, a role prefix such as \"tenant:\". The tenant is the one the request names, and only if a role \"<prefix><tenant>\" grants it; the tenant claim is not used",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "identity_subject_roles",
+      "type": "object",
+      "group": "Identity",
+      "env": "E2A_IDENTITY_SUBJECT_ROLES",
+      "default": {},
+      "used_by": "v1.11.0 (GCP-01): {subject: [roles]} \u2014 roles granted by configuration to a verified subject, added to the roles in its claims (Google ID tokens carry none: \"tenant:<id>\" and action roles for a service account or a user)",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "scopes",
+      "type": "object",
+      "group": "Bindings",
+      "env": "E2A_SCOPES",
+      "default": {},
+      "used_by": "v1.6.1: {\"tenant:<id>\": {key: value}, \"agent:<name>\": {...}} \u2014 overlays applied per call (tenant, then agent)",
+      "registered_by": "e2a",
+      "unscopable": true
+    },
+    {
+      "key": "log_sink",
+      "type": "string",
+      "group": "Common",
+      "env": "LOG_SINK",
+      "default": "stdout",
+      "used_by": "BaseObservability._ship_logs() / _flush_logs()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "dlq_queue_url",
+      "type": "string",
+      "group": "Common",
+      "env": "DLQ_QUEUE_URL",
+      "default": null,
+      "used_by": "_send_to_dlq()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "commit_gate_enabled",
+      "type": "boolean",
+      "group": "Common",
+      "env": "COMMIT_GATE_ENABLED",
+      "default": true,
+      "used_by": "_commit_gate()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "expected_version",
+      "type": "string",
+      "group": "Common",
+      "env": null,
+      "default": null,
+      "used_by": "_commit_gate() \u2014 optional OCC version, caller-supplied per call",
+      "registered_by": "e2a",
+      "unscopable": true
+    },
+    {
+      "key": "idempotency_store_url",
+      "type": "string",
+      "group": "Common",
+      "env": "IDEMPOTENCY_STORE_URL",
+      "default": null,
+      "used_by": "BaseWorkflow.__resolve_idempotency()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "idempotency_ttl_seconds",
+      "type": "integer",
+      "group": "Common",
+      "env": "IDEMPOTENCY_TTL_SECONDS",
+      "default": 86400,
+      "used_by": "__lookup_idempotency_store()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "tenant_routing_map",
+      "type": "object",
+      "group": "Common",
+      "env": "TENANT_ROUTING_MAP",
+      "default": {},
+      "used_by": "get_endpoint() \u2014 per-tenant overrides",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "observability_engine",
+      "type": "string",
+      "group": "Engines (object references)",
+      "env": null,
+      "default": null,
+      "used_by": "BaseWorkflow.execute() \u2014 BaseObservability instance",
+      "registered_by": "e2a",
+      "object": true
+    },
+    {
+      "key": "online_evaluator",
+      "type": "string",
+      "group": "Engines (object references)",
+      "env": null,
+      "default": null,
+      "used_by": "BaseWorkflow.execute() \u2014 e2a.evals.BaseOnlineEvaluator; a settled run is submitted for online evaluation (v1.9.0)",
+      "registered_by": "e2a",
+      "object": true
+    },
+    {
+      "key": "online_eval_sample_rate",
+      "type": "number",
+      "group": "Evaluation",
+      "env": "ONLINE_EVAL_SAMPLE_RATE",
+      "default": 0.1,
+      "used_by": "e2a.evals.submit_online() \u2014 share of settled runs submitted (deterministic by correlation id), 0 to 1",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "online_eval_max_per_minute",
+      "type": "integer",
+      "group": "Evaluation",
+      "env": "ONLINE_EVAL_MAX_PER_MINUTE",
+      "default": 600,
+      "used_by": "e2a.evals.submit_online() \u2014 budget: at most this many submissions per minute per evaluator (0 = no limit)",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "eval_trials",
+      "type": "integer",
+      "group": "Evaluation",
+      "env": "EVAL_TRIALS",
+      "default": 1,
+      "used_by": "ProjectReleaseGate \u2014 runs per evaluation case (variance, pass@k); 1 = one run, as before v1.9.0",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "governance_engine",
+      "type": "string",
+      "group": "Engines (object references)",
+      "env": null,
+      "default": null,
+      "used_by": "BaseAgent.run() \u2014 BaseGovernanceFramework instance",
+      "registered_by": "e2a",
+      "object": true
+    },
+    {
+      "key": "llm_service",
+      "type": "string",
+      "group": "Engines (object references)",
+      "env": null,
+      "default": null,
+      "used_by": "BaseAgent / LLMOnlyAgent _infer() \u2014 the bound BaseLLMAgentService (required)",
+      "registered_by": "e2a",
+      "object": true
+    },
+    {
+      "key": "max_token_budget",
+      "type": "number",
+      "group": "Engines (object references)",
+      "env": null,
+      "default": null,
+      "default_text": "no limit",
+      "used_by": "BaseGovernanceFramework.__enforce_token_budget() \u2014 io_config key",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "schema_registry",
+      "type": "object",
+      "group": "Validation",
+      "env": "VALIDATION_SCHEMA_REGISTRY_PATH",
+      "default": {},
+      "used_by": "BaseValidationService validators",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "strict_mode",
+      "type": "boolean",
+      "group": "Validation",
+      "env": "VALIDATION_STRICT_MODE",
+      "default": true,
+      "used_by": "BaseValidationService.validate()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "min_confidence",
+      "type": "number",
+      "group": "Agents",
+      "env": "MIN_CONFIDENCE",
+      "default": 0.85,
+      "used_by": "BaseAgent.run(), LLMOnlyAgent.run() \u2014 fallback threshold",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "max_latency",
+      "type": "number",
+      "group": "Agents",
+      "env": "MAX_LATENCY",
+      "default": 2.0,
+      "used_by": "BaseAgent.run(), BaseRAGPipeline.retrieve(), BaseToolService.execute() \u2014 latency SLO, NFRViolationError on breach",
+      "registered_by": "e2a",
+      "scoped_defaults": {
+        "BaseToolService": 5.0,
+        "CQRS": 1.0
+      }
+    },
+    {
+      "key": "max_tokens",
+      "type": "integer",
+      "group": "Agents",
+      "env": "MAX_TOKENS",
+      "default": 5000,
+      "used_by": "BaseAgent.run() \u2014 token budget per call/workflow",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "approved_agents",
+      "type": "array",
+      "group": "Governance",
+      "env": "APPROVED_AGENTS",
+      "default": [],
+      "used_by": "BaseAgent.run() \u2014 agent_name must be listed",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "approved_models",
+      "type": "array",
+      "group": "Governance",
+      "env": "APPROVED_MODELS",
+      "default": [],
+      "used_by": "BaseRAGPipeline \u2014 embedding / reranker model allow-list",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "approved_tools",
+      "type": "array",
+      "group": "Governance",
+      "env": "APPROVED_TOOLS",
+      "default": [],
+      "used_by": "BaseToolService \u2014 tool_name must be listed",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "prompt_template",
+      "type": "string",
+      "group": "Agents",
+      "env": "PROMPT_TEMPLATE",
+      "default": null,
+      "used_by": "BaseAgent._build_messages() \u2014 default prompt template when no registry is used",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "cache_refresh_token",
+      "type": "string",
+      "group": "Agents",
+      "env": null,
+      "default": "v1",
+      "used_by": "BaseAgent._build_messages() \u2014 mutate to force a context-cache miss",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "model_capability_registry",
+      "type": "object",
+      "group": "Multimodal",
+      "env": "MODEL_CAPABILITY_REGISTRY_PATH",
+      "default": {},
+      "used_by": "LLMOnlyAgent._select_model()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "stt_provider",
+      "type": "string",
+      "group": "Multimodal",
+      "env": "STT_PROVIDER",
+      "default": null,
+      "used_by": "ModalityPreprocessor.transcribe()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "document_extractor",
+      "type": "string",
+      "group": "Multimodal",
+      "env": "DOCUMENT_EXTRACTOR_PROVIDER",
+      "default": null,
+      "used_by": "ModalityPreprocessor.extract()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "max_audio_duration_seconds",
+      "type": "integer",
+      "group": "Multimodal",
+      "env": "MAX_AUDIO_DURATION_SECONDS",
+      "default": 600,
+      "used_by": "checked before transcribe() \u2014 NFRViolationError on breach",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "max_document_pages",
+      "type": "integer",
+      "group": "Multimodal",
+      "env": "MAX_DOCUMENT_PAGES",
+      "default": 50,
+      "used_by": "checked before extract() \u2014 NFRViolationError on breach",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "model_id",
+      "type": "string",
+      "group": "LLM service",
+      "env": "LLM_MODEL_ID",
+      "default": "default",
+      "used_by": "_dispatch_upstream_call() \u2014 provider routing; LLMOnlyAgent._select_model() default",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "temperature",
+      "type": "number",
+      "group": "LLM service",
+      "env": "LLM_TEMPERATURE",
+      "default": 0.0,
+      "used_by": "_dispatch_upstream_call()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "context_budget",
+      "type": "integer",
+      "group": "LLM service",
+      "env": "LLM_CONTEXT_BUDGET",
+      "default": 8192,
+      "used_by": "_manage_context_budget() \u2014 input token budget",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "max_output_tokens",
+      "type": "integer",
+      "group": "LLM service",
+      "env": "LLM_MAX_OUTPUT_TOKENS",
+      "default": 2048,
+      "used_by": "quota estimate and upstream limit",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "llm_max_latency",
+      "type": "number",
+      "group": "LLM service",
+      "env": "LLM_MAX_LATENCY",
+      "default": 3.0,
+      "used_by": "upstream call deadline \u2014 NFRViolationError on breach",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "llm_max_retries",
+      "type": "integer",
+      "group": "LLM service",
+      "env": "LLM_MAX_RETRIES",
+      "default": 2,
+      "used_by": "v1.5.1: retries of a model call whose failure is in llm_retry_on",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "llm_retry_on",
+      "type": "array",
+      "group": "LLM service",
+      "env": "LLM_RETRY_ON",
+      "default": [
+        "transient",
+        "throttled",
+        "overloaded"
+      ],
+      "used_by": "v1.5.1: error kinds (ErrorClass) that are retried",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "circuit_counts",
+      "type": "array",
+      "group": "LLM service",
+      "env": "LLM_CIRCUIT_COUNTS",
+      "default": [
+        "transient",
+        "overloaded",
+        "unknown"
+      ],
+      "used_by": "v1.5.1: error kinds that count toward the circuit breaker (throttling does not)",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "llm_retry_after_cap",
+      "type": "number",
+      "group": "LLM service",
+      "env": "LLM_RETRY_AFTER_CAP",
+      "default": 30.0,
+      "used_by": "v1.5.1: a Retry-After longer than this (seconds) is not waited for: the call fails",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "pod_concurrency",
+      "type": "integer",
+      "group": "LLM service",
+      "env": "LLM_POD_CONCURRENCY",
+      "default": 32,
+      "used_by": "pod semaphore \u2014 in-flight upstream calls",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "tenant_concurrency",
+      "type": "integer",
+      "group": "LLM service",
+      "env": "LLM_TENANT_CONCURRENCY",
+      "default": 0,
+      "used_by": "per-tenant cap within the pod (0 = off)",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "llm_replica_count",
+      "type": "integer",
+      "group": "LLM service",
+      "env": "LLM_REPLICA_COUNT",
+      "default": 1,
+      "used_by": "divides max_rpm / max_tpm into a per-pod share",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "max_rpm",
+      "type": "integer",
+      "group": "LLM service",
+      "env": "LLM_MAX_RPM",
+      "default": 600,
+      "used_by": "fleet requests-per-minute limit",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "max_tpm",
+      "type": "integer",
+      "group": "LLM service",
+      "env": "LLM_MAX_TPM",
+      "default": 300000,
+      "used_by": "fleet tokens-per-minute limit",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "quota_timeout",
+      "type": "number",
+      "group": "LLM service",
+      "env": "LLM_QUOTA_TIMEOUT",
+      "default": 5.0,
+      "used_by": "max wait for quota before NFRViolationError",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "enable_context_caching",
+      "type": "boolean",
+      "group": "LLM service",
+      "env": "LLM_ENABLE_CONTEXT_CACHING",
+      "default": true,
+      "used_by": "_apply_kv_caching()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "min_cache_threshold",
+      "type": "integer",
+      "group": "LLM service",
+      "env": "LLM_MIN_CACHE_THRESHOLD",
+      "default": 1024,
+      "used_by": "_apply_kv_caching() \u2014 minimum static prefix tokens",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "enable_semantic_cache",
+      "type": "boolean",
+      "group": "LLM service",
+      "env": "LLM_ENABLE_SEMANTIC_CACHE",
+      "default": true,
+      "used_by": "_check_semantic_cache() / _store_semantic_cache()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "dlp_enabled",
+      "type": "boolean",
+      "group": "LLM service",
+      "env": "LLM_DLP_ENABLED",
+      "default": true,
+      "used_by": "egress and stream redaction",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "dlp_holdback_chars",
+      "type": "integer",
+      "group": "LLM service",
+      "env": "LLM_DLP_HOLDBACK_CHARS",
+      "default": 128,
+      "used_by": "stream holdback window",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "speculative_model",
+      "type": "string",
+      "group": "LLM service",
+      "env": "SPECULATIVE_MODEL",
+      "default": null,
+      "used_by": "_dispatch_upstream_call() io_config \u2014 speculative-decoding draft model",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "max_speculative_tokens",
+      "type": "integer",
+      "group": "LLM service",
+      "env": "MAX_SPECULATIVE_TOKENS",
+      "default": null,
+      "used_by": "_dispatch_upstream_call() io_config \u2014 draft length",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "faithfulness_threshold",
+      "type": "number",
+      "group": "RAG",
+      "env": "FAITHFULNESS_THRESHOLD",
+      "default": 0.85,
+      "used_by": "BaseRAGPipeline._evaluate_answer(); BasePipeline RAG eval gate",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "rag_top_k",
+      "type": "integer",
+      "group": "RAG",
+      "env": "RAG_TOP_K",
+      "default": 5,
+      "used_by": "BaseRAGPipeline.retrieve() \u2014 result count",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "embedding_model",
+      "type": "string",
+      "group": "RAG",
+      "env": "EMBEDDING_MODEL",
+      "default": "amazon.titan-embed-text-v1",
+      "used_by": "BaseRAGPipeline.__embed()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "hybrid_alpha",
+      "type": "number",
+      "group": "RAG",
+      "env": "HYBRID_ALPHA",
+      "default": 0.5,
+      "used_by": "BaseRAGPipeline._search_index() \u2014 vector vs keyword weight",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "similarity_metric",
+      "type": "string",
+      "group": "RAG",
+      "env": "SIMILARITY_METRIC",
+      "default": "COSINE",
+      "used_by": "BaseRAGPipeline._search_index() io_config",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "index_name",
+      "type": "string",
+      "group": "RAG",
+      "env": "INDEX_NAME",
+      "default": null,
+      "used_by": "BaseRAGPipeline._search_index() \u2014 index / collection",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "tenant_index_prefix",
+      "type": "string",
+      "group": "RAG",
+      "env": "TENANT_INDEX_PREFIX",
+      "default": null,
+      "used_by": "BaseRAGPipeline._search_index() \u2014 f\"{prefix}_{tenant_id}\" namespace",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "rerank_top_n",
+      "type": "integer",
+      "group": "RAG",
+      "env": "RERANK_TOP_N",
+      "default": null,
+      "used_by": "BaseRAGPipeline._rerank()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "timeout",
+      "type": "number",
+      "group": "Tools / MCP",
+      "env": "TOOL_TIMEOUT",
+      "default": 5.0,
+      "used_by": "BaseToolService.__http_post()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "retries",
+      "type": "integer",
+      "group": "Tools / MCP",
+      "env": "TOOL_RETRIES",
+      "default": 3,
+      "used_by": "BaseToolService.execute()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "tool_base_url",
+      "type": "string",
+      "group": "Tools / MCP",
+      "env": "TOOL_BASE_URL",
+      "default": "http://localhost",
+      "used_by": "RestToolService.get_endpoint()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "auth_token",
+      "type": "string",
+      "group": "Tools / MCP",
+      "env": "TOOL_AUTH_TOKEN",
+      "default": null,
+      "used_by": "BaseToolService.__http_post()",
+      "registered_by": "e2a",
+      "secret": true
+    },
+    {
+      "key": "mcp_server_url",
+      "type": "string",
+      "group": "Tools / MCP",
+      "env": "MCP_SERVER_URL",
+      "default": null,
+      "used_by": "MCPToolService.get_endpoint()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "mcp_protocol_version",
+      "type": "string",
+      "group": "Tools / MCP",
+      "env": "MCP_PROTOCOL_VERSION",
+      "default": "2025-06-18",
+      "used_by": "BaseMCPServer.serve()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "mcp_server_name",
+      "type": "string",
+      "group": "Tools / MCP",
+      "env": "MCP_SERVER_NAME",
+      "default": "e2a-mcp-server",
+      "used_by": "BaseMCPServer \u2014 logging identity",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "tool_filter",
+      "type": "string",
+      "group": "Tools / MCP",
+      "env": "MCP_TOOL_FILTER",
+      "default": null,
+      "used_by": "BaseMCPServer \u2014 exposed-tool allow-list",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "mcp_server_registry",
+      "type": "object",
+      "group": "Tools / MCP",
+      "env": "MCP_SERVER_REGISTRY_PATH",
+      "default": {},
+      "used_by": "_resolve_tool_call() \u2014 checked first",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "tool_registry",
+      "type": "object",
+      "group": "Tools / MCP",
+      "env": "TOOL_REGISTRY_PATH",
+      "default": {},
+      "used_by": "_get_tool_service() \u2014 fallback path",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "default_transport",
+      "type": "string",
+      "group": "Tools / MCP",
+      "env": "DEFAULT_TOOL_TRANSPORT",
+      "default": "http",
+      "used_by": "_get_tool_service() \u2014 final fallback",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "max_retries",
+      "type": "integer",
+      "group": "Tools / MCP",
+      "env": "WEBHOOK_MAX_RETRIES",
+      "default": 3,
+      "used_by": "BaseWebhookDispatcher.dispatch()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "signing_secret",
+      "type": "string",
+      "group": "Tools / MCP",
+      "env": "WEBHOOK_SIGNING_SECRET",
+      "default": null,
+      "used_by": "BaseWebhookDispatcher._sign_payload()",
+      "registered_by": "e2a",
+      "secret": true
+    },
+    {
+      "key": "shadow_mode_enabled",
+      "type": "boolean",
+      "group": "Workflow / Pipeline",
+      "env": "SHADOW_MODE_ENABLED",
+      "default": false,
+      "used_by": "BaseWorkflow.execute() \u2014 Blue-Green / shadow trials",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "shadow_target_pipeline",
+      "type": "string",
+      "group": "Workflow / Pipeline",
+      "env": "SHADOW_TARGET_PIPELINE",
+      "default": null,
+      "used_by": "BaseWorkflow.execute() \u2014 shadow target",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "prompt_store_url",
+      "type": "string",
+      "group": "Workflow / Pipeline",
+      "env": "PROMPT_STORE_URL",
+      "default": null,
+      "used_by": "BasePromptRegistry.get_prompt()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "default_version",
+      "type": "string",
+      "group": "Workflow / Pipeline",
+      "env": "PROMPT_DEFAULT_VERSION",
+      "default": "latest",
+      "used_by": "BasePromptRegistry.get_prompt()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "deployment_strategy",
+      "type": "string",
+      "group": "Workflow / Pipeline",
+      "env": "DEPLOYMENT_STRATEGY",
+      "default": "BLUE_GREEN",
+      "used_by": "BasePipeline._execute_deployment_rollout()",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "idempotency_store",
+      "type": "string",
+      "group": "Engines (object references)",
+      "env": null,
+      "default": null,
+      "used_by": "BaseWorkflow.execute() / BaseOrchestrator.execute() / AIDLCPipelineOrchestrator \u2014 the bound BaseIdempotencyStore (atomic claim)",
+      "registered_by": "e2a",
+      "object": true,
+      "unscopable": true
+    },
+    {
+      "key": "cache_store",
+      "type": "string",
+      "group": "Engines (object references)",
+      "env": null,
+      "default": null,
+      "used_by": "BaseQueryService.fetch() \u2014 the bound BaseCacheStore (single-flight get_or_load)",
+      "registered_by": "e2a",
+      "object": true
+    },
+    {
+      "key": "transactional_store",
+      "type": "string",
+      "group": "Engines (object references)",
+      "env": null,
+      "default": null,
+      "used_by": "BaseCommandService._commit_versioned() \u2014 the bound BaseTransactionalStore (conditional commit)",
+      "registered_by": "e2a",
+      "object": true
+    },
+    {
+      "key": "pipeline_state_store",
+      "type": "string",
+      "group": "Engines (object references)",
+      "env": null,
+      "default": null,
+      "used_by": "AIDLCPipelineOrchestrator \u2014 the bound BaseTransactionalStore (durable phase state)",
+      "registered_by": "e2a",
+      "object": true
+    },
+    {
+      "key": "request_deadline_seconds",
+      "type": "number",
+      "group": "Deadlines",
+      "env": "REQUEST_DEADLINE_SECONDS",
+      "default": 0.0,
+      "used_by": "BaseWorkflow.execute() / BaseOrchestrator.execute() \u2014 origin of the additive deadline field (0 = none)",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "permit_timeout",
+      "type": "number",
+      "group": "LLM service",
+      "env": "LLM_PERMIT_TIMEOUT",
+      "default": 5.0,
+      "used_by": "bounded wait for the tenant + pod permit \u2014 AdmissionTimeout on expiry (also capped by the remaining deadline)",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "tenant_idle_evict_seconds",
+      "type": "number",
+      "group": "LLM service",
+      "env": "LLM_TENANT_IDLE_EVICT_SECONDS",
+      "default": 300.0,
+      "used_by": "idle per-tenant permit entries are evicted after this long",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "retry_base_backoff",
+      "type": "number",
+      "group": "Resilience",
+      "env": "RETRY_BASE_BACKOFF",
+      "default": 0.1,
+      "used_by": "ResiliencePolicy \u2014 full-jitter exponential backoff base (seconds)",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "retry_max_backoff",
+      "type": "number",
+      "group": "Resilience",
+      "env": "RETRY_MAX_BACKOFF",
+      "default": 2.0,
+      "used_by": "ResiliencePolicy \u2014 backoff ceiling (seconds)",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "retry_budget_ratio",
+      "type": "number",
+      "group": "Resilience",
+      "env": "RETRY_BUDGET_RATIO",
+      "default": 0.2,
+      "used_by": "ResiliencePolicy \u2014 retry tokens earned per first attempt (caps retry amplification)",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "retry_budget_cap",
+      "type": "number",
+      "group": "Resilience",
+      "env": "RETRY_BUDGET_CAP",
+      "default": 10.0,
+      "used_by": "ResiliencePolicy \u2014 maximum retry-token balance",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "circuit_failure_threshold",
+      "type": "integer",
+      "group": "Resilience",
+      "env": "CIRCUIT_FAILURE_THRESHOLD",
+      "default": 5,
+      "used_by": "ResiliencePolicy \u2014 consecutive failures that open the circuit",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "circuit_reset_seconds",
+      "type": "number",
+      "group": "Resilience",
+      "env": "CIRCUIT_RESET_SECONDS",
+      "default": 30.0,
+      "used_by": "ResiliencePolicy \u2014 open duration before a half-open probe",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "bulkhead_max_concurrent",
+      "type": "integer",
+      "group": "Resilience",
+      "env": "BULKHEAD_MAX_CONCURRENT",
+      "default": 16,
+      "used_by": "ResiliencePolicy \u2014 per-dependency in-flight cap (0 = off)",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "bulkhead_acquire_timeout",
+      "type": "number",
+      "group": "Resilience",
+      "env": "BULKHEAD_ACQUIRE_TIMEOUT",
+      "default": 1.0,
+      "used_by": "ResiliencePolicy \u2014 bounded wait for a bulkhead slot",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "db_pool_size",
+      "type": "integer",
+      "group": "Pools / capacity",
+      "env": "DB_POOL_SIZE",
+      "default": 20,
+      "used_by": "store adapters \u2014 per-instance database connection pool",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "http_pool_size",
+      "type": "integer",
+      "group": "Pools / capacity",
+      "env": "HTTP_POOL_SIZE",
+      "default": 50,
+      "used_by": "tool / upstream adapters \u2014 per-instance HTTP connection pool",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "retrieval_pool_size",
+      "type": "integer",
+      "group": "Pools / capacity",
+      "env": "RETRIEVAL_POOL_SIZE",
+      "default": 20,
+      "used_by": "BaseRAGPipeline._search_index() adapters \u2014 per-instance index connection pool",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "fleet_replica_count",
+      "type": "integer",
+      "group": "Pools / capacity",
+      "env": "FLEET_REPLICA_COUNT",
+      "default": 1,
+      "used_by": "validate_capacity() \u2014 replicas of this service (multiplies per-instance concurrency)",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "db_max_connections",
+      "type": "integer",
+      "group": "Pools / capacity",
+      "env": "DB_MAX_CONNECTIONS",
+      "default": 0,
+      "used_by": "validate_capacity() \u2014 database connection ceiling for the whole fleet (0 = unchecked)",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "model_max_inflight",
+      "type": "integer",
+      "group": "Pools / capacity",
+      "env": "MODEL_MAX_INFLIGHT",
+      "default": 0,
+      "used_by": "validate_capacity() \u2014 provider-side concurrent request ceiling for the whole fleet (0 = unchecked)",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "termination_grace_seconds",
+      "type": "number",
+      "group": "Pools / capacity",
+      "env": "TERMINATION_GRACE_SECONDS",
+      "default": 30.0,
+      "used_by": "validate_capacity() \u2014 platform SIGTERM-to-SIGKILL window; drain_timeout_seconds must be shorter",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "worker_concurrency",
+      "type": "integer",
+      "group": "Async workers",
+      "env": "WORKER_CONCURRENCY",
+      "default": 8,
+      "used_by": "consumer runtime \u2014 in-flight messages per instance",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "worker_prefetch",
+      "type": "integer",
+      "group": "Async workers",
+      "env": "WORKER_PREFETCH",
+      "default": 16,
+      "used_by": "consumer runtime \u2014 broker prefetch / max in-flight window per instance",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "drain_timeout_seconds",
+      "type": "number",
+      "group": "Async workers",
+      "env": "DRAIN_TIMEOUT_SECONDS",
+      "default": 20.0,
+      "used_by": "consumer runtime / services \u2014 graceful-shutdown drain bound",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "lease_ttl_seconds",
+      "type": "integer",
+      "group": "Leases",
+      "env": "LEASE_TTL_SECONDS",
+      "default": 60,
+      "used_by": "BaseOutboxSweeper / BaseReconciliationService \u2014 BaseDistributedLock lease TTL",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "lease_renew_interval_seconds",
+      "type": "integer",
+      "group": "Leases",
+      "env": "LEASE_RENEW_INTERVAL_SECONDS",
+      "default": 20,
+      "used_by": "BaseOutboxSweeper / BaseReconciliationService \u2014 renew cadence (must be < lease_ttl_seconds)",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "fencing_enabled",
+      "type": "boolean",
+      "group": "Leases",
+      "env": "FENCING_ENABLED",
+      "default": true,
+      "used_by": "lease holders pass LeaseHandle.fencing_token to downstream commits",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "idempotency_lease_seconds",
+      "type": "integer",
+      "group": "Leases",
+      "env": "IDEMPOTENCY_LEASE_SECONDS",
+      "default": 300,
+      "used_by": "BaseIdempotencyStore.claim() \u2014 IN_PROGRESS claim expiry; an expired claim needs reconciliation, never blind re-execution",
+      "registered_by": "e2a",
+      "unscopable": true
+    },
+    {
+      "key": "cache_fill_timeout_seconds",
+      "type": "number",
+      "group": "Cache",
+      "env": "CACHE_FILL_TIMEOUT_SECONDS",
+      "default": 5.0,
+      "used_by": "BaseCacheStore.get_or_load() \u2014 follower wait for the in-flight fill",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "cache_fill_on_timeout",
+      "type": "string",
+      "group": "Cache",
+      "env": "CACHE_FILL_ON_TIMEOUT",
+      "default": "load",
+      "used_by": "BaseCacheStore.get_or_load() \u2014 follower policy on fill timeout: load | stale | raise",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "build_max_inflight",
+      "type": "integer",
+      "group": "Build (AI-DLC)",
+      "env": "BUILD_MAX_INFLIGHT",
+      "default": 4,
+      "used_by": "AIDLCPipelineOrchestrator \u2014 concurrent builds per instance",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "tenant_build_max_inflight",
+      "type": "integer",
+      "group": "Build (AI-DLC)",
+      "env": "TENANT_BUILD_MAX_INFLIGHT",
+      "default": 2,
+      "used_by": "AIDLCPipelineOrchestrator \u2014 concurrent builds per tenant",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "slow_wait_threshold_seconds",
+      "type": "number",
+      "group": "Concurrency observability",
+      "env": "SLOW_WAIT_THRESHOLD_SECONDS",
+      "default": 0.5,
+      "used_by": "permit / pool / bulkhead waits above this are logged at WARN",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "queue_age_slo_seconds",
+      "type": "number",
+      "group": "Concurrency observability",
+      "env": "QUEUE_AGE_SLO_SECONDS",
+      "default": 60.0,
+      "used_by": "oldest-message age above this is an SLO breach signal",
+      "registered_by": "e2a"
+    },
+    {
+      "key": "simulated_llm_latency_ms",
+      "type": "integer",
+      "group": "LLM service",
+      "env": "SIMULATED_LLM_LATENCY_MS",
+      "default": 0,
+      "used_by": "SimulatedLLMService \u2014 artificial latency per call (milliseconds)",
+      "registered_by": "e2a_simulated_llm"
+    },
+    {
+      "key": "simulated_llm_cost_per_1k_tokens",
+      "type": "number",
+      "group": "LLM service",
+      "env": "SIMULATED_LLM_COST_PER_1K_TOKENS",
+      "default": 0.003,
+      "used_by": "SimulatedLLMService \u2014 price used for simulated cost accounting (USD)",
+      "registered_by": "e2a_simulated_llm"
+    }
+  ],
+  "keys_note": "The keys E2A and its bundled simulated model register. A project adds its own with register_config_key() at start-up, and e2a-adapters registers the cloud adapters' keys; neither is listed here.",
+  "profile": {
+    "fields": [
+      "bindings",
+      "cloud",
+      "config",
+      "description",
+      "extends",
+      "features",
+      "name",
+      "provider",
+      "recommends"
+    ],
+    "required": [
+      "name",
+      "provider"
+    ],
+    "required_note": "provider may be left out when extends names a profile: it is inherited",
+    "seams": [
+      "llm_service",
+      "embedding_model",
+      "vector_index",
+      "reranker",
+      "rag_pipeline",
+      "guardrail_stage",
+      "prompt_registry",
+      "mcp_gateway_tool",
+      "delegated_runtime",
+      "observability_engine",
+      "idempotency_store",
+      "checkpoint_store",
+      "credential_provider",
+      "message_broker",
+      "outbox_store",
+      "identity_resolver",
+      "transactional_store",
+      "lease",
+      "infra_provisioner",
+      "release_pipeline"
+    ],
+    "binding_pattern": "^[A-Za-z_][A-Za-z0-9_.]*:[A-Za-z_][A-Za-z0-9_]*$",
+    "placeholder_pattern": "^\\$\\{[A-Z0-9_]+(:-.*)?\\}$",
+    "shipped": [
+      "simulated"
+    ],
+    "json_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "title": "Profile name"
+        },
+        "provider": {
+          "type": "string",
+          "title": "Provider"
+        },
+        "cloud": {
+          "type": "string",
+          "title": "Cloud",
+          "x-suggestions": [
+            "aws",
+            "gcp",
+            "azure"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "title": "Description"
+        },
+        "extends": {
+          "type": "string",
+          "title": "Extends",
+          "x-suggestions": [
+            "simulated"
+          ]
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "title": "Features it provides"
+        },
+        "recommends": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "title": "Features it recommends (missing ones warn)"
+        },
+        "bindings": {
+          "type": "object",
+          "title": "Bindings (seam -> package.module:ClassName)",
+          "propertyNames": {
+            "enum": [
+              "llm_service",
+              "embedding_model",
+              "vector_index",
+              "reranker",
+              "rag_pipeline",
+              "guardrail_stage",
+              "prompt_registry",
+              "mcp_gateway_tool",
+              "delegated_runtime",
+              "observability_engine",
+              "idempotency_store",
+              "checkpoint_store",
+              "credential_provider",
+              "message_broker",
+              "outbox_store",
+              "identity_resolver",
+              "transactional_store",
+              "lease",
+              "infra_provisioner",
+              "release_pipeline"
+            ]
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_.]*:[A-Za-z_][A-Za-z0-9_]*$"
+          }
+        },
+        "config": {
+          "type": "object",
+          "title": "Config (key -> value or ${VAR} placeholder)",
+          "propertyNames": {
+            "enum": [
+              "io_config_prefix",
+              "provider_profile",
+              "profile_settings",
+              "required_capabilities",
+              "provider_options",
+              "credential_provider",
+              "dlp_patterns",
+              "injection_patterns",
+              "dlp_patterns_replace",
+              "model_routes",
+              "structured_output_strict",
+              "reasoning_effort",
+              "model_price_table",
+              "quota_authority",
+              "admission_throttle_decay",
+              "admission_throttle_floor",
+              "admission_recovery_seconds",
+              "guardrail_fields",
+              "guardrail_fail_open",
+              "adaptive_model_calls",
+              "adaptive_tool_calls",
+              "adaptive_tokens",
+              "adaptive_cost_micros",
+              "adaptive_seconds",
+              "adaptive_concurrency",
+              "adaptive_delegation_calls",
+              "adaptive_depth",
+              "delegated_max_turns",
+              "artifact_matrix",
+              "secret_scan_paths",
+              "consumer_batch_size",
+              "consumer_wait_seconds",
+              "consumer_max_deliveries",
+              "consumer_resume_expired",
+              "consumer_retry_delay_seconds",
+              "identity_claim_map",
+              "identity_trusted_issuers",
+              "identity_tenant_map",
+              "identity_tenants_from_roles",
+              "identity_subject_roles",
+              "scopes",
+              "log_sink",
+              "dlq_queue_url",
+              "commit_gate_enabled",
+              "expected_version",
+              "idempotency_store_url",
+              "idempotency_ttl_seconds",
+              "tenant_routing_map",
+              "observability_engine",
+              "online_evaluator",
+              "online_eval_sample_rate",
+              "online_eval_max_per_minute",
+              "eval_trials",
+              "governance_engine",
+              "llm_service",
+              "max_token_budget",
+              "schema_registry",
+              "strict_mode",
+              "min_confidence",
+              "max_latency",
+              "max_tokens",
+              "approved_agents",
+              "approved_models",
+              "approved_tools",
+              "prompt_template",
+              "cache_refresh_token",
+              "model_capability_registry",
+              "stt_provider",
+              "document_extractor",
+              "max_audio_duration_seconds",
+              "max_document_pages",
+              "model_id",
+              "temperature",
+              "context_budget",
+              "max_output_tokens",
+              "llm_max_latency",
+              "llm_max_retries",
+              "llm_retry_on",
+              "circuit_counts",
+              "llm_retry_after_cap",
+              "pod_concurrency",
+              "tenant_concurrency",
+              "llm_replica_count",
+              "max_rpm",
+              "max_tpm",
+              "quota_timeout",
+              "enable_context_caching",
+              "min_cache_threshold",
+              "enable_semantic_cache",
+              "dlp_enabled",
+              "dlp_holdback_chars",
+              "speculative_model",
+              "max_speculative_tokens",
+              "faithfulness_threshold",
+              "rag_top_k",
+              "embedding_model",
+              "hybrid_alpha",
+              "similarity_metric",
+              "index_name",
+              "tenant_index_prefix",
+              "rerank_top_n",
+              "timeout",
+              "retries",
+              "tool_base_url",
+              "auth_token",
+              "mcp_server_url",
+              "mcp_protocol_version",
+              "mcp_server_name",
+              "tool_filter",
+              "mcp_server_registry",
+              "tool_registry",
+              "default_transport",
+              "max_retries",
+              "signing_secret",
+              "shadow_mode_enabled",
+              "shadow_target_pipeline",
+              "prompt_store_url",
+              "default_version",
+              "deployment_strategy",
+              "idempotency_store",
+              "cache_store",
+              "transactional_store",
+              "pipeline_state_store",
+              "request_deadline_seconds",
+              "permit_timeout",
+              "tenant_idle_evict_seconds",
+              "retry_base_backoff",
+              "retry_max_backoff",
+              "retry_budget_ratio",
+              "retry_budget_cap",
+              "circuit_failure_threshold",
+              "circuit_reset_seconds",
+              "bulkhead_max_concurrent",
+              "bulkhead_acquire_timeout",
+              "db_pool_size",
+              "http_pool_size",
+              "retrieval_pool_size",
+              "fleet_replica_count",
+              "db_max_connections",
+              "model_max_inflight",
+              "termination_grace_seconds",
+              "worker_concurrency",
+              "worker_prefetch",
+              "drain_timeout_seconds",
+              "lease_ttl_seconds",
+              "lease_renew_interval_seconds",
+              "fencing_enabled",
+              "idempotency_lease_seconds",
+              "cache_fill_timeout_seconds",
+              "cache_fill_on_timeout",
+              "build_max_inflight",
+              "tenant_build_max_inflight",
+              "slow_wait_threshold_seconds",
+              "queue_age_slo_seconds",
+              "simulated_llm_latency_ms",
+              "simulated_llm_cost_per_1k_tokens"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "scopes": {
+    "label_pattern": "^(tenant|agent):.+$",
+    "unscopable": [
+      "checkpoint_store",
+      "correlation_id",
+      "expected_version",
+      "idempotency_lease_seconds",
+      "idempotency_store",
+      "profile_settings",
+      "scopes",
+      "tenant_id"
+    ],
+    "order": "tenant overlay, then agent overlay, at the config layer"
+  },
+  "rules": [
+    {
+      "id": "profile.required",
+      "kind": "error",
+      "applies_to": "profile",
+      "message": "a profile has a name, and a provider unless it extends a profile (it then inherits it)",
+      "enforced_by": "Profile.from_dict",
+      "example": {
+        "preset": "profile-team-local",
+        "unset": [
+          "provider",
+          "extends"
+        ]
+      }
+    },
+    {
+      "id": "profile.unknown_field",
+      "kind": "error",
+      "applies_to": "profile",
+      "message": "a profile has only the fields listed in profile.fields",
+      "enforced_by": "Profile.from_dict",
+      "example": {
+        "preset": "profile-team-local",
+        "set": {
+          "models": [
+            "m1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "profile.unknown_seam",
+      "kind": "error",
+      "applies_to": "profile",
+      "message": "a binding names one of the seams in profile.seams",
+      "enforced_by": "Profile.from_dict",
+      "example": {
+        "preset": "profile-team-local",
+        "set": {
+          "bindings": {
+            "llm": "e2a_simulated_llm:SimulatedLLMService"
+          }
+        }
+      }
+    },
+    {
+      "id": "profile.extends",
+      "kind": "error",
+      "applies_to": "profile",
+      "message": "extends names a profile that exists",
+      "enforced_by": "Profile.load",
+      "example": {
+        "preset": "profile-team-local",
+        "set": {
+          "extends": "no-such-profile"
+        }
+      }
+    },
+    {
+      "id": "profile.binding_format",
+      "kind": "error",
+      "applies_to": "profile",
+      "message": "a binding is \"package.module:ClassName\"",
+      "enforced_by": "e2a.bindings._import (when the seam is first used)",
+      "example": {
+        "preset": "profile-team-local",
+        "set": {
+          "bindings": {
+            "llm_service": "e2a_simulated_llm.SimulatedLLMService"
+          }
+        }
+      }
+    },
+    {
+      "id": "config.unknown_key",
+      "kind": "error",
+      "applies_to": "config",
+      "message": "a config key is registered in E2A_CONFIG (or starts with io_config_prefix, default \"io_\")",
+      "enforced_by": "unknown_config_keys (the start-up typo guard)",
+      "example": {
+        "preset": "config-scoped",
+        "set": {
+          "temprature": 0.2
+        }
+      }
+    },
+    {
+      "id": "scopes.label",
+      "kind": "error",
+      "applies_to": "config",
+      "message": "a scope is \"tenant:<id>\" or \"agent:<name>\"",
+      "enforced_by": "scoped_config",
+      "example": {
+        "preset": "config-scoped",
+        "set": {
+          "scopes.acme": {
+            "temperature": 0.0
+          }
+        }
+      }
+    },
+    {
+      "id": "scopes.unscopable",
+      "kind": "error",
+      "applies_to": "config",
+      "message": "a scope may not set a key that identifies or guards the request",
+      "enforced_by": "scoped_config",
+      "example": {
+        "preset": "config-scoped",
+        "set": {
+          "scopes.tenant:acme.tenant_id": "other"
+        }
+      }
+    },
+    {
+      "id": "scopes.unknown_key",
+      "kind": "error",
+      "applies_to": "config",
+      "message": "a scope sets registered keys only",
+      "enforced_by": "scoped_config",
+      "example": {
+        "preset": "config-scoped",
+        "set": {
+          "scopes.agent:triage.temprature": 0.0
+        }
+      }
+    },
+    {
+      "id": "profile.unknown_config_key",
+      "kind": "warning",
+      "applies_to": "profile",
+      "message": "a profile config key that is not registered is ignored by E2A (a typo does nothing)",
+      "enforced_by": "Profile.from_dict keeps it; resolve_config never reads it"
+    },
+    {
+      "id": "profile.literal_secret",
+      "kind": "warning",
+      "applies_to": "profile",
+      "message": "a secret in a profile should be a ${VAR} placeholder, not a literal value",
+      "enforced_by": "Profile.from_dict (literal_secrets); Bindings.verify() warns"
+    },
+    {
+      "id": "config.type",
+      "kind": "builder",
+      "applies_to": [
+        "profile",
+        "config"
+      ],
+      "message": "a value has the key's type; E2A casts environment and ${VAR} strings, and uses a value given directly as it is, so this check is the builder's own"
+    },
+    {
+      "id": "config.object",
+      "kind": "builder",
+      "applies_to": [
+        "profile",
+        "config"
+      ],
+      "message": "an object key (a seam or an object reference) is bound in profile.bindings or set in code, not given a value in a file"
+    }
+  ],
+  "presets": [
+    {
+      "id": "profile-simulated",
+      "applies_to": "profile",
+      "title": "The shipped \"simulated\" profile",
+      "summary": "E2A's deterministic model service: tests, local runs, the default for generated projects.",
+      "data": {
+        "name": "simulated",
+        "provider": "simulated",
+        "cloud": "",
+        "description": "E2A's deterministic SimulatedLLMService: tests, local runs, the default for generated projects.",
+        "features": [],
+        "bindings": {
+          "llm_service": "e2a_simulated_llm:SimulatedLLMService"
+        },
+        "config": {}
+      }
+    },
+    {
+      "id": "profile-team-local",
+      "applies_to": "profile",
+      "title": "A team profile extending \"simulated\"",
+      "summary": "Keeps the simulated model, and sets admission, structured output and a secret by placeholder.",
+      "data": {
+        "name": "team-local",
+        "provider": "simulated",
+        "extends": "simulated",
+        "description": "Local runs with stricter structured output and a smaller admission share.",
+        "features": [],
+        "recommends": [],
+        "config": {
+          "structured_output_strict": true,
+          "admission_throttle_floor": 0.2,
+          "reasoning_effort": "low",
+          "auth_token": "${TOOLS_AUTH_TOKEN}"
+        }
+      }
+    },
+    {
+      "id": "config-scoped",
+      "applies_to": "config",
+      "title": "A config dict with tenant and agent scopes",
+      "summary": "One tenant gets a smaller answer budget; one agent a lower temperature. A scope is applied per call, tenant first, then agent.",
+      "data": {
+        "provider_profile": "simulated",
+        "max_output_tokens": 2048,
+        "scopes": {
+          "tenant:acme": {
+            "max_output_tokens": 1024
+          },
+          "agent:triage": {
+            "temperature": 0.0
+          }
+        }
+      }
+    }
+  ]
+}

@@ -31,12 +31,13 @@ Messages = List[Dict[str, Any]]
 Matcher = Callable[[Messages], bool]
 Responder = Callable[[Messages, Dict[str, Any]], Union[str, Dict[str, Any]]]
 
-for _spec in (
+CONFIG_KEYS = (                       # v1.19.0: named, so e2a.config_schema can export them
     ConfigKey('simulated_llm_latency_ms', 'SIMULATED_LLM_LATENCY_MS', 0, int, 'LLM service',
               'SimulatedLLMService — artificial latency per call (milliseconds)'),
     ConfigKey('simulated_llm_cost_per_1k_tokens', 'SIMULATED_LLM_COST_PER_1K_TOKENS', 0.003, float,
               'LLM service', 'SimulatedLLMService — price used for simulated cost accounting (USD)'),
-):
+)
+for _spec in CONFIG_KEYS:
     register_config_key(_spec)
 
 
