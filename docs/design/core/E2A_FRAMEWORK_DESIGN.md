@@ -10,7 +10,7 @@
 | Document type | Design Document (HLD + LLD) |
 | Author | Subham Gupta, Principal Platform Architect |
 | Source baseline | `subhamviky/e2a-framework` `v1.2.0` — the `e2a` package (`reference/e2a/`, 19 modules, 5,159 lines), `reference/e2a_base.py` (compatibility module), `reference/multimodal_orchestrator.py`, `reference/e2a_inmemory_adapters.py`; baseline of the v1.1 sections: `main` 32c99c0 |
-| Date | 22 December 2026 (Appendix D, challenges handled); 21 November 2026 (v1.9.0 and v1.9.1, Section 15.3; v1.2.0 on 13 November 2026; baseline 7 November 2026) |
+| Date | 22 December 2026 (v1.19.0: the configuration schema, Section 6.5; Appendix D, challenges handled); 21 November 2026 (v1.9.0 and v1.9.1, Section 15.3; v1.2.0 on 13 November 2026; baseline 7 November 2026) |
 | Status | Aligned to E2A v1.2.0 and its test suite (design notes 01–05); Section 15 records what later releases changed (v1.2.2, v1.3.0, v1.9.0, v1.9.1) |
 
 ## Current implementation and release context
@@ -436,9 +436,20 @@ Every `BaseToolService.execute()` result carries `physical_success: bool` and `o
 
 ### 6.5 Configuration
 
-All keys live in the `E2A_CONFIG` registry (106 keys in 18 groups) and resolve through `resolve_config(key, config, kwargs, scope)` in the order kwargs › config › environment › default. `scope` selects per-class defaults (for example `max_latency` is 2.0 s by default, 5.0 s for `BaseToolService` and 1.0 s for `CQRS`). Projects add keys with `register_config_key()` at start-up; `unknown_config_keys()` guards typos; `config_reference_markdown()` and `env_example()` generate documentation and `.env.example` from the registry. The full generated reference is Appendix A.
+All keys live in the `E2A_CONFIG` registry (154 keys in 24 groups at v1.19.0) and resolve through `resolve_config(key, config, kwargs, scope)` in the order kwargs › config › environment › default. `scope` selects per-class defaults (for example `max_latency` is 2.0 s by default, 5.0 s for `BaseToolService` and 1.0 s for `CQRS`). Projects add keys with `register_config_key()` at start-up; `unknown_config_keys()` guards typos; `config_reference_markdown()` and `env_example()` generate documentation and `.env.example` from the registry. The full generated reference is Appendix A.
 
 Object references are also passed in `config`: `llm_service` (required for any agent that infers), `governance_engine`, `observability_engine`, `idempotency_store`, `cache_store`, `transactional_store`, `pipeline_state_store`.
+
+**The configuration schema (v1.19.0).** `e2a.config_schema` exports the registry and the profile format as one document, `schema/e2a-config.schema.json`, so a form, a linter or a coding agent can write a valid profile or config without reading the code.
+
+- **What it covers:** E2A's own keys and the bundled simulated model's. Keys a project or e2a-adapters registers at start-up are not included.
+- **What it holds:**
+  - each key's type (from its cast), default, environment variable, group, reader, and whether it is secret or holds an object;
+  - the profile fields and seams;
+  - the scope rules;
+  - rules of three kinds: refusals the code makes, warnings, and type checks the builder makes itself, because E2A casts only environment and `${VAR}` strings.
+- **How it is kept current:** `tests/test_config_schema.py` checks that every preset is accepted and every refusal rule's example is refused by the code it names.
+- **Two behaviours it records:** an extending profile inherits its provider; an unregistered key in a profile's `config` is kept and never read.
 
 ### 6.6 Request context and accessors (v1.2)
 
