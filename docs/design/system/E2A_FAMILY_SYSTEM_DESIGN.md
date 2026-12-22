@@ -19,7 +19,7 @@ P0 bootstraps the workspace, G2C generates class and agent-layer artifacts when 
 
 Deterministic operations use direct capabilities. Adaptive reasoning gathers authorized evidence. BaseWorkflow owns controlled implementation and recovery where needed. LangChain agents use LangGraph internally. Custom graphs require a named execution requirement and preserve workflow authority. Engineering sessions keep repository revisions, approved specifications and execution outcomes authoritative in their own systems. Use the [compatibility guide](../../adaptive-compatibility.md) for current release combinations and the [AI-DLC playbook](../../AIDLC_IMPLEMENTATION_PLAYBOOK.md) for consumption paths.
 
-**Changes after the build (A2C, unreleased: [a2c-framework#44](https://github.com/subhamviky/a2c-framework/pull/44)).** A2C writes standing context for managed coding agents from the request, and `aidlc-verify` checks every pull request, whoever wrote it, against the same boundaries `aidlc-change` keeps. This is a new boundary between the family and outside tools. Coding agents never call a framework; they change a repository, and the gate checks that change. See the [AI-DLC design document, Section 5.8](../aidlc/E2A_AIDLC_DESIGN.md).
+**Changes after the build (A2C v1.10.0: [a2c-framework#44](https://github.com/subhamviky/a2c-framework/pull/44)).** A2C writes standing context for managed coding agents from the request, and `aidlc-verify` checks every pull request, whoever wrote it, against the same boundaries `aidlc-change` keeps. This is a new boundary between the family and outside tools. Coding agents never call a framework; they change a repository, and the gate checks that change. See the [AI-DLC design document, Section 5.8](../aidlc/E2A_AIDLC_DESIGN.md).
 
 ## Concrete-agent implementation in the framework family
 
@@ -355,7 +355,7 @@ Build concurrency is bounded once, by `_BuildAdmission`; model concurrency is bo
 
 ### 11.3 Security
 
-Tenant isolation rests on `tenant_id` reaching every claim and every gateway call (SI-03). Credentials exist only at the gateway and the stores. Validation and entitlement run in `BaseValidationService` before workflows (SI-07). After the build, every pull request passes A2C's `aidlc-verify` gate whoever wrote it (unreleased; AI-DLC design document, Section 5.8).
+Tenant isolation rests on `tenant_id` reaching every claim and every gateway call (SI-03). Credentials exist only at the gateway and the stores. Validation and entitlement run in `BaseValidationService` before workflows (SI-07). After the build, every pull request passes A2C's `aidlc-verify` gate whoever wrote it (A2C v1.10.0; AI-DLC design document, Section 5.8).
 
 ## 12. Rules for Changing an Interface
 

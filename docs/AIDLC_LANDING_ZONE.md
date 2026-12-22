@@ -103,7 +103,7 @@ Phases A, B and C are sequential because each consumes the previous one's output
 
 ### 2.5 After the build: the change gate lives in the repository's CI
 
-A generated service keeps changing after the pipeline commits it. A2C's unreleased change ([a2c-framework#44](https://github.com/subhamviky/a2c-framework/pull/44)) puts the check for those changes in the repository's CI, not in a landing-zone tier:
+A generated service keeps changing after the pipeline commits it. A2C v1.10.0 ([a2c-framework#44](https://github.com/subhamviky/a2c-framework/pull/44)) puts the check for those changes in the repository's CI, not in a landing-zone tier:
 
 | Element | Placement | Trust rule |
 |---|---|---|
