@@ -1705,7 +1705,7 @@ This appendix lists the cross-cutting challenges E2A handles, so that a service'
 | # | Challenge | Mechanism | Specified in | Proof |
 |---|---|---|---|---|
 | A1 | A retried or duplicated request acts twice | `BaseIdempotencyStore.claim / complete / fail`; `BaseWorkflow._generate_idempotency_key` | §8.11, §10.1 | `check_idempotency_store` (every adapter) |
-| A2 | Retry storms, blind retries | `is_retryable`, `classify_error`, `RetryBudget`; model retries honour `Retry-After` within the `Deadline` | §8.12, §10.2 | `test_v151`, `test_v190` |
+| A2 | Retry storms, blind retries | `is_retryable`, `classify_error`; model retries honour `Retry-After` within the `Deadline` | §8.12, §10.2 | `test_v151`, `test_v190` |
 | A3 | A failing dependency takes the service down | `CircuitBreaker`, `Bulkhead`, `ResiliencePolicy.call` | §8.12, §9.5 | `test_v151`, `smoke_test_concurrency` |
 | A4 | Lost updates | `BaseTransactionalStore.get_versioned / put_if_version`; `ConcurrencyConflict` | §8.11, §10.3 | `check_transactional_store`, `smoke_test_cqrs_concurrency` |
 | A5 | A state change and its event diverge | `put_if_version(..., outbox=[…])`; `BaseOutboxStore`; `BrokerOutboxSweeper` | §10.3; `e2a/messaging.py` (v1.7.1, v1.7.3) | `check_transactional_outbox`, `test_v173` |
