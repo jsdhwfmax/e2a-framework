@@ -1520,3 +1520,56 @@ The [engineering replay](https://github.com/subhamviky/enterprise-agentic-showca
 records an offline simulation from its pinned A2C revision. The
 [build transcript](https://github.com/subhamviky/enterprise-agentic-showcase/blob/main/data/studio/build_verification.txt)
 covers a separate template scaffold. Neither artifact is execution authority.
+
+## Changes after the build: the `aidlc-verify` gate
+
+The build guarantees hold only as long as later changes respect them. A2C's unreleased change ([a2c-framework#44](https://github.com/subhamviky/a2c-framework/pull/44)) gives every generated service standing context for coding agents and a gate for every pull request. Until it is tagged, pin its commit. Afterwards, use the release tag.
+
+**1. Get the standing context.** New builds write it. For an existing service, run `aidlc-build --upgrade <service> --commit`, then review and merge the pull request. The upgrade adds `<service>/AGENTS.md`, `<service>/CLAUDE.md` and `.github/instructions/<service>.instructions.md`. A repository-level `AGENTS.md` written by people stays as it is, and the closest file applies in the service folder.
+
+**2. Add the gate (GitHub).**
+
+```yaml
+# .github/workflows/aidlc-verify.yml
+name: aidlc-verify
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+permissions:
+  contents: read
+jobs:
+  aidlc-verify:
+    uses: subhamviky/a2c-framework/.github/workflows/aidlc-verify.yml@<tag or commit>
+    with:
+      project: <service folder>
+      a2c_ref: <tag or commit>
+      allow_infra: ${{ contains(github.event.pull_request.labels.*.name, 'aidlc:allow-infra') }}
+      allow_regeneration: ${{ contains(github.event.pull_request.labels.*.name, 'aidlc:regeneration') }}
+```
+
+**GitLab:** include `ci-templates/aidlc-verify.gitlab-ci.yml` from the same tag, and set `AIDLC_PROJECT` and `A2C_REF`. The job reads the same two labels from the merge request.
+
+**3. Protect the branch.**
+- Make the gate and the project's own CI required checks.
+- Create the labels `aidlc:regeneration` and `aidlc:allow-infra`, and allow only maintainers to apply them.
+- Give coding agents a token that cannot apply labels.
+
+**4. When the gate fails.**
+
+| Finding | What to do |
+|---|---|
+| `paths: .a2c/... A2C's records` | The pull request came from an A2C run (`--upgrade`, `aidlc-change`): a maintainer checks the change record and adds `aidlc:regeneration`. Otherwise the records were edited by hand: revert them |
+| `paths: pyproject.toml ... come from the request` | Declare the dependency in the request and regenerate with `aidlc-build --upgrade`, then label that pull request |
+| `paths: ... infrastructure, CI or container file` | A maintainer reviews the infrastructure change and adds `aidlc:allow-infra` |
+| `conformance: ...` | A framework-owned method was defined or overridden; implement the hook the generated class declares instead |
+| `secret_scan` or `critic_concurrency` | Remove the key; call the model only through `_infer()`, with no own semaphore or rate limiter |
+
+**5. Run it locally** before pushing: `aidlc-verify --project <service> --base origin/main`. It exits 0 when every check passes, 1 on a failure and 2 on a usage error.
+
+**What it does not do.**
+- It does not run the tests: the project's CI does, unless you pass `test_command`.
+- It does not see files outside the service folder.
+- It cannot tell a genuine `.a2c/` record from a forged one; the maintainer's label is that check.
+- Its conformance uses A2C's E2A pin.
+
+The reconciliation field trial ([#39](https://github.com/subhamviky/payment-reconciliation-engine/pull/39), [#40](https://github.com/subhamviky/payment-reconciliation-engine/pull/40) and [#41](https://github.com/subhamviky/payment-reconciliation-engine/pull/41)) shows each outcome in CI.
