@@ -10,7 +10,7 @@
 | Document type | Design Document (HLD + LLD) |
 | Author | Subham Gupta, Principal Platform Architect |
 | Source baseline | `subhamviky/e2a-framework` `v1.2.0` — `reference/ai_dlc_pipeline.py` and the shared contracts it imports through `e2a_base` from the `e2a` package; composes `subhamviky/a2c-framework` `v1.2.0` (G2C, P0 and A2C implementations) |
-| Date | 21 December 2026 (Section 5.8: changes after the build, A2C unreleased); 21 November 2026 (E2A v1.9.1: failure outcomes, Sections 6.2 and 10.3; E2A v1.2.0 and A2C v1.2.0 on 13 November 2026; baseline 8 November 2026) |
+| Date | 21 December 2026 (Section 5.8: changes after the build, A2C v1.10.0); 21 November 2026 (E2A v1.9.1: failure outcomes, Sections 6.2 and 10.3; E2A v1.2.0 and A2C v1.2.0 on 13 November 2026; baseline 8 November 2026) |
 | Status | Aligned to the current reference implementation |
 
 ## Current implementation and release context
@@ -19,7 +19,7 @@ The pipeline remains the controlled execution path after intake. A2C's optional 
 
 Require fresh source and specification revisions before material work. Material work uses the exact approved action and existing change boundaries. Workflow status and verification evidence come from authoritative artifacts. Chat history provides context for discussion. See the [AI-DLC playbook](../../AIDLC_IMPLEMENTATION_PLAYBOOK.md) and [landing zone](../../AIDLC_LANDING_ZONE.md) for current invocation and deployment boundaries.
 
-**After the build (Section 5.8, unreleased in A2C).** A generated service is changed later by people, by `aidlc-change` and by managed coding agents. A2C writes the agents' standing context from the request and gates every pull request with `aidlc-verify` ([a2c-framework#44](https://github.com/subhamviky/a2c-framework/pull/44)).
+**After the build (Section 5.8, A2C v1.10.0).** A generated service is changed later by people, by `aidlc-change` and by managed coding agents. A2C writes the agents' standing context from the request and gates every pull request with `aidlc-verify` ([a2c-framework#44](https://github.com/subhamviky/a2c-framework/pull/44)).
 
 ## 1. Introduction
 
@@ -256,7 +256,7 @@ The profile ends when a verified repository is committed. Its rules have to hold
 - `aidlc-change`, which plans, edits and verifies with its own model and commits as the developer (A2C v1.5);
 - a managed coding agent such as Claude Code, OpenAI Codex, the GitHub Copilot coding agent or Gemini CLI.
 
-A2C covers the third without wrapping any vendor's tool. Its unreleased change ([a2c-framework#44](https://github.com/subhamviky/a2c-framework/pull/44)) adds two parts:
+A2C covers the third without wrapping any vendor's tool. Its v1.10.0 release ([a2c-framework#44](https://github.com/subhamviky/a2c-framework/pull/44)) adds two parts:
 
 | Part | What it does | Where it runs |
 |---|---|---|
@@ -677,7 +677,7 @@ The pipeline's phases, claims and Saga are unchanged. What changed underneath:
 
 The A2C, G2C and P0 Framework Design Documents (v1.2.0) describe these in full.
 
-Changes after the build (Section 5.8) are covered in `a2c-framework` by `smoke_test_verify.py` (29 checks, offline) and by the reconciliation field trial in GitHub CI. Both are unreleased; the A2C design document, Sections 5.10 and 8.11, has the details.
+Changes after the build (Section 5.8) are covered in `a2c-framework` by `smoke_test_verify.py` (29 checks, offline) and by the reconciliation field trial in GitHub CI. Both are in A2C v1.10.0, and all five finance services now run the gate; the A2C design document, Sections 5.10 and 8.11, has the details.
 
 ## Appendix A. Glossary
 

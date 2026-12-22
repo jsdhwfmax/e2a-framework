@@ -1523,7 +1523,7 @@ covers a separate template scaffold. Neither artifact is execution authority.
 
 ## Changes after the build: the `aidlc-verify` gate
 
-The build guarantees hold only as long as later changes respect them. A2C's unreleased change ([a2c-framework#44](https://github.com/subhamviky/a2c-framework/pull/44)) gives every generated service standing context for coding agents and a gate for every pull request. Until it is tagged, pin its commit. Afterwards, use the release tag.
+The build guarantees hold only as long as later changes respect them. A2C v1.10.0 ([a2c-framework#44](https://github.com/subhamviky/a2c-framework/pull/44)) gives every generated service standing context for coding agents and a gate for every pull request. Until it is tagged, pin its commit. Afterwards, use the release tag.
 
 **1. Get the standing context.** New builds write it. For an existing service, run `aidlc-build --upgrade <service> --commit`, then review and merge the pull request. The upgrade adds `<service>/AGENTS.md`, `<service>/CLAUDE.md` and `.github/instructions/<service>.instructions.md`. A repository-level `AGENTS.md` written by people stays as it is, and the closest file applies in the service folder.
 
@@ -1539,10 +1539,10 @@ permissions:
   contents: read
 jobs:
   aidlc-verify:
-    uses: subhamviky/a2c-framework/.github/workflows/aidlc-verify.yml@<tag or commit>
+    uses: subhamviky/a2c-framework/.github/workflows/aidlc-verify.yml@v1.10.0   # an A2C release tag (v1.10.0 or later)
     with:
       project: <service folder>
-      a2c_ref: <tag or commit>
+      a2c_ref: v1.10.0
       allow_infra: ${{ contains(github.event.pull_request.labels.*.name, 'aidlc:allow-infra') }}
       allow_regeneration: ${{ contains(github.event.pull_request.labels.*.name, 'aidlc:regeneration') }}
 ```
