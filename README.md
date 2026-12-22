@@ -16,7 +16,7 @@ It focuses on the boundary where probabilistic reasoning meets deterministic ent
 
 > **In one sentence.** E2A is the runtime layer of a reusable engineering platform that turns business and architectural requirements into governed, AI-enabled applications: reusable execution contracts, cloud adapters, deterministic transaction boundaries and automated verification. Its siblings generate the projects (A2C, G2C, P0), bind the model providers (e2a-managed-providers) and supply algorithms (DSA); [the family at a glance](https://github.com/subhamviky/subhamviky#the-framework-family-at-a-glance).
 
-For a read-only walkthrough of how applications consume E2A contracts, orchestration and A2C, see the [E2A & A2C Developer Studio](https://enterprise-agentic-showcase-cvbpnzmp8t3d5r8s8eoz7j.streamlit.app/developer-studio). It does not import or run the frameworks.
+For a read-only walkthrough of how applications consume E2A contracts, orchestration and A2C, see the [Agent Framework Studio](https://enterprise-agentic-showcase-cvbpnzmp8t3d5r8s8eoz7j.streamlit.app/framework-studio). It does not import or run the frameworks.
 
 ## Install
 
