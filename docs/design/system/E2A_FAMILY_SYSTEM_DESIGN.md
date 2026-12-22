@@ -437,3 +437,4 @@ Fixed on the current branches: the missing `a2c_concurrency` module; `DeveloperP
 | Admission, phases, saga | AI-DLC design document |
 | Generation order, critic rules | A2C and G2C design documents |
 | Cross-framework gaps | This document, Section 14 |
+| Challenges E2A handles (distributed-system and AI-specific), each with its mechanism and test | E2A design document, Appendix D |
