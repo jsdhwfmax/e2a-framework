@@ -31,7 +31,7 @@ class DehydrationInterrupt(Exception):
 class NFRViolationError(Exception):
     """Raised when a measured non-functional requirement — the tenant request
     quota in BaseGovernanceFramework.__enforce_tenant_quota(), or the latency
-    SLO in BaseCommandService.mutate() / BaseQueryService.fetch() — is
+    SLO in BaseQueryService.fetch() (a slow command is logged, not raised) — is
     breached. Falls through the normal exception path like any other
     failure; there is no token-budget variant on this profile since neither
     path calls an LLM."""
@@ -450,7 +450,9 @@ class BaseCommandService(ABC, _PropagationMixin):
         max_latency = resolve_config('max_latency', config, kwargs, scope='CQRS')
         self._log(message_log, correlation_id, 'INFO', 'command_mutation_complete', latency=round(latency, 3))
         if latency > max_latency:
-            raise NFRViolationError(f'Command latency SLO breached: {latency:.2f}s > {max_latency}s')
+            # recorded, not raised: the command is saved, and raising would release its key for a repeat
+            self._log(message_log, correlation_id, 'WARN', 'command_latency_slo_breached',
+                      latency=round(latency, 3), max_latency=max_latency)
         return processed_dto.dict()
 
     def _entity_key(self, processed_dto: BaseModel, **kwargs) -> Optional[str]:
