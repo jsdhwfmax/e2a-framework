@@ -470,7 +470,7 @@ Each contract card lists the class's purpose, its collaborators and invariants, 
 | `__resolve_deadline` | template | `(config, kwargs) → Deadline \| None` | Pops `deadline` from kwargs and coerces it; else `Deadline.after(request_deadline_seconds)` when > 0; else `None`. |
 | `__resolve_idempotency` | template | `(state, config=None, **kwargs) → str` | Client key (kwargs › state) wins; else `_generate_idempotency_key()`. Derives the key only — ownership is the claim. |
 | `__short_circuit` | template | `(state, claim, message_log, correlation_id) → dict` | Map claim status to `state['status']` (Table 14), copy `result`/`outcome` on `REPLAY`, log `idempotent_short_circuit`, return with empty `failed_keys`. No service, governance or telemetry call. |
-| `__settle_claim` | template | `(store, key, tenant_id, owner, state, failed_keys, released, error, config) → None` | Exactly one of `complete()` / `fail()` per owned claim (Figure 15). |
+| `__settle_claim` | template | `(store, key, tenant_id, owner, state, failed_keys, released, error, config, committed) → None` | Exactly one of `complete()` / `fail()` per owned claim (Figure 15). A committed command is completed even when something else failed. |
 
 ### 8.2 BaseCommandService
 

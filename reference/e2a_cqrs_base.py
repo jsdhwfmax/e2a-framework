@@ -276,6 +276,7 @@ class BaseOrchestrator(ABC, _PropagationMixin):
         message_log: List[dict] = []
         failed_keys: List[str] = []
         is_read = self._is_read_scenario(state, config)
+        request, requested_outcome = state, state.get('outcome')     # the caller's word, not commit evidence
 
         common = dict(correlation_id=correlation_id, tenant_id=tenant_id,
                       io_config=io_config, idempotency_key=idempotency_key,
@@ -336,8 +337,10 @@ class BaseOrchestrator(ABC, _PropagationMixin):
                 for entry in message_log:
                     logging.info(entry)  # fallback
             if owned:
+                committed = (state.get('outcome') == PhysicalOutcome.COMMITTED
+                             and (state is not request or requested_outcome != PhysicalOutcome.COMMITTED))
                 self.__settle_claim(store, idempotency_key, tenant_id, correlation_id, state,
-                                    failed_keys, dehydrated or conflicted, last_error, config)
+                                    failed_keys, dehydrated or conflicted, last_error, config, committed)
             if failed_keys and not is_read:
                 self._send_to_dlq(failed_keys, config)
             state['message_log'] = message_log
@@ -393,13 +396,15 @@ class BaseOrchestrator(ABC, _PropagationMixin):
         state['message_log'], state['failed_keys'] = message_log, []
         return state
 
-    def __settle_claim(self, store, key, tenant_id, owner, state, failed_keys, released, error, config):
+    def __settle_claim(self, store, key, tenant_id, owner, state, failed_keys, released, error, config, committed=False):
         kw = dict(config=config, tenant_id=tenant_id, owner=owner)
         outcome = state.get('outcome')
         if released:
             store.fail(key, retryable=True, **kw)      # paused or conflicted: claimable again
         elif outcome == PhysicalOutcome.UNKNOWN:
             store.fail(key, retryable=False, outcome=PhysicalOutcome.UNKNOWN, **kw)
+        elif committed:                                # a failure elsewhere never releases a committed key
+            store.complete(key, self._replayable_result(state, config), **kw)
         elif failed_keys:
             store.fail(key, retryable=not isinstance(error, _DETERMINISTIC_ERRORS), **kw)
         else:
