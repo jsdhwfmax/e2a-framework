@@ -301,7 +301,8 @@ class BaseOrchestrator(ABC, _PropagationMixin):
         try:
             gov_engine = config.get('governance_engine')
             if gov_engine and isinstance(gov_engine, BaseGovernanceFramework):
-                state = gov_engine.enforce_governance_gate(state, io_config, config, **common)
+                gate_kw = {k: v for k, v in common.items() if k != 'io_config'}   # io_config goes by position
+                state = gov_engine.enforce_governance_gate(state, io_config, config, **gate_kw)
 
             if is_read:
                 self._log(message_log, correlation_id, 'INFO', 'routing_to_query_service')
