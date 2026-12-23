@@ -945,7 +945,7 @@ Every refusal is a `GovernanceRefusal` with `code`, `stage`, `reason` and `retry
 |---|---|---|---|
 | `BaseOutboxSweeper.sweep` | entry | `(config=None, correlation_id=None, **kw) → dict` | Acquire lease `outbox_sweeper` (else `SKIPPED_LOCKED`); renew every `lease_renew_interval_seconds` (lost → `LEASE_LOST`, stop); publish each pending record with the fencing token; `SWEPT` with counts; release in `finally`. |
 | `_fetch_pending_records` / `_publish_pending_record` | hook | `(config, **kw)` / `(record, config, fencing_token, **kw) → bool` | Read stuck outbox rows; publish (pass the fencing token to any store write). |
-| `BaseReconciliationService.reconcile` | entry | `(config=None, correlation_id=None, **kw) → dict` | Lease `reconciliation_service`; for each DLQ entry: `claim(recover=True)`; `_confirm_physical_outcome()`: `COMMITTED` → complete, `UNKNOWN` → stay parked, else replay once and complete (or `fail(retryable=True)`). |
+| `BaseReconciliationService.reconcile` | entry | `(config=None, correlation_id=None, **kw) → dict` | Lease `reconciliation_service`; for each DLQ entry: with a store and no key or tenant → stay parked (it cannot be claimed); `claim(recover=True)`; `_confirm_physical_outcome()`: `COMMITTED` → complete, `UNKNOWN` → stay parked, else replay once and complete (or `fail(retryable=True)`). |
 | `_confirm_physical_outcome` | default | `(entry, config, **kw) → PhysicalOutcome` | Default `UNKNOWN` — safe never-replay default. |
 | `_fetch_dlq_entries` / `_replay_dlq_entry` | hook | — | Replay through the same claim and governance path as live traffic. |
 

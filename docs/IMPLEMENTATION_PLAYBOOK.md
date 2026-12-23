@@ -770,6 +770,8 @@ reconciler:  claim(recover=True) -> _confirm_physical_outcome(entry)
 
 UNKNOWN is never routed to a blind retry and never to a DLQ replay. The default _confirm_physical_outcome() returns UNKNOWN, a safe never-replay default until a subclass binds a confirmation query to its system of record.
 
+An entry without an idempotency key or a tenant cannot be claimed. A reconciler with a store never replays it: it is reported in the 'unresolved' list on every run and stays in the queue. Put an alert on that list and name an owner for it.
+
 ### 2.19.10 Graceful Shutdown
 
 On SIGTERM a service stops admitting, finishes what is in flight and reports itself not ready, in that order.
@@ -3981,7 +3983,11 @@ class BaseReconciliationService(ABC, _PropagationMixin):
                     last_renew = time.monotonic()
                 key, tenant = entry.get('idempotency_key'), entry.get('tenant_id')
                 owned = False
-                if store and key:
+                if store and not (key and tenant):
+                    # it cannot be claimed, so a replay could repeat an effect or run for no tenant
+                    unresolved.append(entry.get('id'))
+                    continue
+                if store:
                     cr = store.claim(key, config, tenant_id=tenant, owner=correlation_id,
                                      fingerprint=entry.get('fingerprint'), lease_seconds=lease_s, recover=True)
                     if cr.status != ClaimStatus.CLAIMED:
