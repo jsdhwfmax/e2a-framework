@@ -17,7 +17,10 @@ from typing import Any, Dict, Optional, TypedDict
 from e2a import Route, Steps
 
 from src.e2a_base import (
+    BulkheadFullError,
+    CircuitOpenError,
     Deadline,
+    PhysicalOutcome,
     _run_on_bridge_loop,
     resolve_config,
     BaseLLMAgentService,
@@ -123,7 +126,9 @@ class _ToolAgent(BaseAgent):
         return None
 
     def _call(self, service, state, ctx, config):
-        return service.execute(state.get("tool_payload", {}), config, ctx=ctx)
+        # the request's key lets the tool recognise a repeat; it must not switch on the tool's own retries
+        return service.execute(state.get("tool_payload", {}), config, ctx=ctx,
+                               idempotency_key=ctx.idempotency_key, retries=0)
 
     def _act(self, state, ctx):
         # _get_tool_service() is the same registry-resolution function _resolve_tool_call()
@@ -131,7 +136,13 @@ class _ToolAgent(BaseAgent):
         # instance per dependency (and its circuit and retry budget) is reused.
         config = dict(ctx.settings)
         service = _get_tool_service(state["tool_name"], config, transport=self.transport)
-        result = _run_tool(self._call(service, state, ctx, config), config, {"deadline": ctx.deadline})
+        try:
+            result = _run_tool(self._call(service, state, ctx, config), config, {"deadline": ctx.deadline})
+        except (PermissionError, ValueError, CircuitOpenError, BulkheadFullError):
+            raise       # a refusal: final for the first two, never sent (so free to try again) for the others
+        except Exception as error:      # the call may have taken effect: reconcile, never send it again
+            result = {"status": "ERROR", "physical_success": False,
+                      "outcome": PhysicalOutcome.UNKNOWN, "error": str(error)}
         state["tool_result"] = result
         state["response"] = ({"text": "", "tool_result": result} if result.get("physical_success") else
                              {"text": "", "metadata": {"degraded": True, "reason": f"{self.transport}_tool_call_failed"}})
@@ -154,6 +165,7 @@ class MCPToolAgent(_ToolAgent):
         # mcp_server_url / mcp_tool_name follow the same kwargs MCPToolService._get_endpoint()
         # and _build_payload() read (Section 3, MCPToolService).
         return service.execute(state.get("tool_payload", {}), config, ctx=ctx,
+                               idempotency_key=ctx.idempotency_key, retries=0,
                                mcp_server_url=state.get("mcp_server_url"),
                                mcp_tool_name=state.get("mcp_tool_name", state.get("tool_name")))
 
