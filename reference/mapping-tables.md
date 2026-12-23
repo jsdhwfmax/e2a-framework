@@ -4,51 +4,51 @@
 
 > Engineering responsibilities persist across runtimes, while architectural boundaries, implementation mechanisms and operational guarantees evolve. Each row is a *correspondence of responsibility*, not an equivalence of technology; the [architecture journey](../docs/architecture-journey/README.md) says where each one stops.
 
-| Architectural Layer | SAP RAP / ABAP | Spring Boot | FastAPI / Python | E2A Agent |
+| Architectural Layer | Managed enterprise framework | Spring Boot | FastAPI / Python | E2A Agent |
 |---|---|---|---|---|
-| **Data model** | CDS View Entity | `@Entity` JPA class | Pydantic `BaseModel` | `AgentState TypedDict` |
-| **Interface contract** | Behavior Definition (BDEF) | Java `interface` | `Protocol` / ABC | `BaseAgent` abstract class |
-| **Business logic** | Behavior Implementation (BIMP) | `@Service` class | Concrete service class | Agent class + LLM calls |
-| **Callable operation** | RAP Action / BOPF Action | `@Transactional` method | Route handler function | `AgentTool` / MCP Tool |
+| **Data model** | Declarative view entity | `@Entity` JPA class | Pydantic `BaseModel` | `AgentState TypedDict` |
+| **Interface contract** | Declared behavior contract | Java `interface` | `Protocol` / ABC | `BaseAgent` abstract class |
+| **Business logic** | Behavior implementation | `@Service` class | Concrete service class | Agent class + LLM calls |
+| **Callable operation** | Business-object action | `@Transactional` method | Route handler function | `AgentTool` / MCP Tool |
 | **Auto quality gate** | Validation (refuses a change; a determination derives values and is not a gate) | Spring `@Aspect` / AOP | Middleware / decorator | `CriticAgent` |
 | **Exposure layer** | OData Service Binding | `@RestController` | `FastAPI APIRouter` | `/workflow` endpoint |
 | **Async events** | Application events inside one system; durable delivery between systems needs asynchronous remote calls or a message broker | Spring Kafka `@KafkaListener` | SQS worker / consumer | Broker and idempotent consumer |
-| **Observability** | Application log and runtime monitoring (static code checks such as ATC belong with CI quality gates, not observability) | Micrometer + Actuator | structlog + OTel + CloudWatch | `observability/` module |
+| **Observability** | Application log and runtime monitoring (static code checks belong with CI quality gates, not observability) | Micrometer + Actuator | structlog + OTel + CloudWatch | `observability/` module |
 | **Governance** | Authorization Objects + Validations | Spring Security + `@Validated` | `policies/` YAML + OPA | CriticAgent SLO gate + policy engine |
-| **Deployment** | SAP CTS+ transport | Docker + Helm + kubectl | ECS Fargate + GitHub Actions | GitHub Actions → ECR → ECS deploy |
+| **Deployment** | Change transport with approval gates | Docker + Helm + kubectl | ECS Fargate + GitHub Actions | GitHub Actions → ECR → ECS deploy |
 
 ## Agent Architecture Detail
 
-| Python Component | ABAP OOP Equivalent | RAP Equivalent | Role |
+| Python Component | Enterprise OOP equivalent | Managed-framework equivalent | Role |
 |---|---|---|---|
-| `AgentState TypedDict` | Global DDIC Structure | CDS View Entity | Central data model passed across all components |
-| `IF_AGENT` interface | ABAP Interface (IF_*) | Behavior Definition (BDEF) | Contract — declares operations all agents must implement |
-| `BaseAgent` abstract class | Abstract Superclass | Abstract BIMP | Shared LLM setup, token tracking — not directly instantiated |
-| `RouterAgent` | Inherited class — classifyIntent | Concrete BIMP — intent determination | Routes query to correct downstream agent |
-| `KnowledgeAgent` | Inherited class — retrieveAndRespond | Concrete BIMP — RAG-based action | Grounded Q&A with mandatory citations |
-| `OrderOpsAgent` | Inherited class — processOrder | Concrete BIMP — transactional action | Order creation, stock checks, idempotent writes |
-| `FinanceAgent` | Inherited class — evaluateRisk | Concrete BIMP — approval/validation | Risk scoring, approval gates, escalation routing |
+| `AgentState TypedDict` | Global data-dictionary structure | Declarative view entity | Central data model passed across all components |
+| `IF_AGENT` interface | Interface | Declared behavior contract | Contract — declares operations all agents must implement |
+| `BaseAgent` abstract class | Abstract Superclass | Abstract behavior implementation | Shared LLM setup, token tracking — not directly instantiated |
+| `RouterAgent` | Inherited class — classifyIntent | Concrete behavior implementation — intent determination | Routes query to correct downstream agent |
+| `KnowledgeAgent` | Inherited class — retrieveAndRespond | Concrete behavior implementation — RAG-based action | Grounded Q&A with mandatory citations |
+| `OrderOpsAgent` | Inherited class — processOrder | Concrete behavior implementation — transactional action | Order creation, stock checks, idempotent writes |
+| `FinanceAgent` | Inherited class — evaluateRisk | Concrete behavior implementation — approval/validation | Risk scoring, approval gates, escalation routing |
 | `CriticAgent` | Validation class | Post-processing Determination | Auto-triggered groundedness scoring; SLO >= 0.85 enforced |
 | `Steps / Route` | Workflow dispatcher | Determinations + Actions sequence | Conditional routing between agents using workflow state |
 | `FastAPI APIRouter` | Service binding | Service Definition + Binding | Exposes agent workflow as OData-equivalent HTTP endpoint |
 
 ## RAG Pipeline Mapping
 
-| Python Component | ABAP OOP | RAP Managed | Purpose |
+| Python Component | Enterprise OOP | Managed framework | Purpose |
 |---|---|---|---|
-| `rag/index_config.py` | Abstract Persistence Class | CDS Entity + DDL Source | Defines OpenSearch schema (KNN vector + BM25 text) |
+| `rag/index_config.py` | Abstract Persistence Class | Declarative entity + data definition | Defines OpenSearch schema (KNN vector + BM25 text) |
 | `rag/embeddings.py` | Utility class | Determination for derived fields | Converts text to semantic vectors |
 | `rag/chunker.py` | Data transformation class | Behavior Determination for child entities | Splits documents into overlapping chunks with metadata |
 | `rag/indexer.py` | Controller class | Action class — bulk ingestion | Read docs → chunk → embed → index to OpenSearch |
 | `rag/retriever.py` | Search class — multi-strategy | Determination for ranked results | Hybrid: BM25 + KNN → Reciprocal Rank Fusion |
 | `rag/reranker.py` | Validation class | Determination for precision refinement | Cross-encoder reranker improves top-k precision |
-| `rag/evaluator.py` | Test class | ATC check / Unit test | RAGAS: faithfulness, relevancy, precision, recall |
+| `rag/evaluator.py` | Test class | Static check / unit test | RAGAS: faithfulness, relevancy, precision, recall |
 
 ## Tool Call Architecture Mapping
 
-| Python Component | ABAP OOP | RAP Managed | Purpose |
+| Python Component | Enterprise OOP | Managed framework | Purpose |
 |---|---|---|---|
-| `tools/base_tool.py` | Abstract Class | Abstract BIMP | Idempotency (DynamoDB lock), structured logging, metrics |
+| `tools/base_tool.py` | Abstract Class | Abstract behavior implementation | Idempotency (DynamoDB lock), structured logging, metrics |
 | `tools/create_order.py` | Inherited class — write | Action: `createOrder()` | Order creation with approval threshold, DynamoDB persistence |
 | `tools/check_stock.py` | Inherited class — read | Function (read-only, no side effects): `checkStock()` | Inventory read — deterministic, no side effects |
 | `tools/risk_score.py` | Utility class — evaluation | Function (read-only, no side effects): `evaluateRisk()` | Risk scoring — returns recommendation, no write |

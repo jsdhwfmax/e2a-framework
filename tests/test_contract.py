@@ -1,4 +1,4 @@
-"""v1.2 step 2: the BOPF-style propagation contract (design note 02) and the agent
+"""v1.2 step 2: the declared-parameter propagation contract (design note 02) and the agent
 steps it enables (note 03): role-separated, declared parameters; io_read / io_modify;
 messages and failed_keys as outputs; one context per request."""
 import dataclasses

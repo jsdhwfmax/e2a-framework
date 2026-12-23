@@ -1,6 +1,6 @@
-"""E2A: the BOPF-style propagation contract (v1.2).
+"""E2A: the declared-parameter propagation contract (v1.2).
 
-Every lifecycle hook receives role-separated, declared parameters, as a BOPF
+Every lifecycle hook receives role-separated, declared parameters, as a business-object framework
 determination receives is_ctx, it_key, io_read, io_modify, eo_message and
 et_failed_key:
 

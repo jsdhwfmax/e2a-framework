@@ -1,4 +1,4 @@
-"""Internal: calling hooks under the BOPF-style contract (v1.2).
+"""Internal: calling hooks under the declared-parameter contract (v1.2).
 
 A hook declares a parameter named `ctx`. It receives exactly the parameters it declares,
 from those its step makes available; declaring one the step does not offer (for example

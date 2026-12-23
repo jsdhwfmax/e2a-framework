@@ -1,6 +1,6 @@
 # Architecture journey: enterprise invariants across runtimes
 
-E2A did not start as a technology survey. It started from a question: **which architectural responsibilities of a well-run enterprise system survive a change of runtime, and which ones change fundamentally?** Three runtimes are compared here: a managed enterprise application server (SAP's ABAP stack, from its public documentation), independently deployed cloud services (Spring Boot, FastAPI) and an LLM-driven agent.
+E2A did not start as a technology survey. It started from a question: **which architectural responsibilities of a well-run enterprise system survive a change of runtime, and which ones change fundamentally?** Three runtimes are compared here: a managed enterprise application server (a model-driven business-object framework, from publicly documented concepts), independently deployed cloud services (Spring Boot, FastAPI) and an LLM-driven agent.
 
 ## Why I wrote this
 
@@ -23,9 +23,9 @@ This series is the reasoning behind the framework. The code, tests and cloud dri
 
 Four kinds of evidence are kept apart throughout: professional production experience (stated at profile level), transferable architectural reasoning, independent implementation validation (code, tests, a real cloud deployment, live-model evaluations on synthetic data) and unvalidated production characteristics, which are not claimed. See [document 4](04-production-engineering-transferability.md).
 
-- **Public concepts only.** SAP is referred to through its publicly documented concepts (ABAP RESTful Application Programming Model, CDS, behavior definitions, actions, determinations, validations; BOPF; the update-task and commit model). Nothing here describes any employer's internal systems, code or practices.
+- **Public concepts only.** The managed stack is described through generic, publicly documented concepts (declarative data models, behavior definitions, actions, determinations, validations, managed business objects, the update-task and commit model). Nothing here describes any employer's internal systems, code or practices.
 - **Architectural validation, not production experience.** Everything built on E2A runs on synthetic data, on non-production workloads. Where a repository states a result (a recovery time, a pass rate), the document links to it.
-- **Correspondence, not identity.** A SAP determination is not an event handler, and a business object is not a microservice boundary. Each mapping says where it breaks.
+- **Correspondence, not identity.** A determination is not an event handler, and a business object is not a microservice boundary. Each mapping says where it breaks.
 
 ## The names used
 

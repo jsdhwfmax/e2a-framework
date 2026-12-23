@@ -418,7 +418,7 @@ One of the ideas behind E2A is **structural isomorphism**: recurring architectur
 
 This does **not** claim literal equivalence between technology constructs.
 
-An SAP Behavior Definition is not literally a Python `BaseAgent`; an OData service is not literally FastAPI. The useful observation is that they can occupy comparable responsibilities in their respective runtime architectures.
+A declared behavior contract in a managed enterprise application framework is not literally a Python `BaseAgent`; an OData service is not literally FastAPI. The useful observation is that they can occupy comparable responsibilities in their respective runtime architectures.
 
 | Code / architecture concept | Runtime responsibility | Typical realization |
 |---|---|---|
@@ -435,12 +435,12 @@ An SAP Behavior Definition is not literally a Python `BaseAgent`; an OData servi
 
 The cross-runtime comparison that contributed to the framework remains useful when read as **architectural correspondence rather than technology identity**.
 
-| Architectural Layer | SAP RAP | Spring Boot | FastAPI/Python | Agentic Runtime |
+| Architectural Layer | Managed enterprise application framework | Spring Boot | FastAPI/Python | Agentic Runtime |
 |---|---|---|---|---|
-| Data model | CDS View Entity | `@Entity` / DTO | Pydantic model | Agent / workflow state |
-| Interface contract | Behavior Definition | Java interface | Protocol / ABC | Base agent/workflow contract |
-| Business logic | Behavior Implementation | `@Service` | Concrete service | Agent + deterministic services |
-| Callable operation | RAP Action | Transactional method | Route / service operation | Tool / command |
+| Data model | Declarative view entity | `@Entity` / DTO | Pydantic model | Agent / workflow state |
+| Interface contract | Declared behavior contract | Java interface | Protocol / ABC | Base agent/workflow contract |
+| Business logic | Behavior implementation | `@Service` | Concrete service | Agent + deterministic services |
+| Callable operation | Business-object action | Transactional method | Route / service operation | Tool / command |
 | Quality gate | Determination / validation | Aspect / validator | Middleware / decorator | Evaluator / critic gate |
 | Exposure | Service Binding / OData | Controller | FastAPI route | Workflow endpoint |
 | Async integration | Event framework | Kafka listener | Queue worker | Async workflow / conditional edge |
@@ -848,4 +848,4 @@ Architecture R&D focused on enterprise distributed systems, cloud-native moderni
 
 ## Trademarks and ecosystem note
 
-All trademarks, service marks, and logos referenced in architecture examples are the property of their respective owners. References to SAP, AWS, Google Cloud, Microsoft Azure, Meta, LangGraph, and other technologies are for educational and architectural purposes and do not imply endorsement.
+All trademarks, service marks, and logos referenced in architecture examples are the property of their respective owners. References to AWS, Google Cloud, Microsoft Azure, Meta, LangGraph, and other technologies are for educational and architectural purposes and do not imply endorsement.
