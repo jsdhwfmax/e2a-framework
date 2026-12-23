@@ -4,18 +4,18 @@
 
 > Engineering responsibilities persist across runtimes, while architectural boundaries, implementation mechanisms and operational guarantees evolve. Each row is a *correspondence of responsibility*, not an equivalence of technology; the [architecture journey](../docs/architecture-journey/README.md) says where each one stops.
 
-| Architectural Layer | SAP RAP / ABAP | Spring Boot | FastAPI / Python | E2A Agent |
+| Architectural Layer | Managed enterprise framework | Spring Boot | FastAPI / Python | E2A Agent |
 |---|---|---|---|---|
-| **Data model** | CDS View Entity | `@Entity` JPA class | Pydantic `BaseModel` | `AgentState TypedDict` |
-| **Interface contract** | Behavior Definition (BDEF) | Java `interface` | `Protocol` / ABC | `BaseAgent` abstract class |
-| **Business logic** | Behavior Implementation (BIMP) | `@Service` class | Concrete service class | Agent class + LLM calls |
-| **Callable operation** | RAP Action / BOPF Action | `@Transactional` method | Route handler function | `AgentTool` / MCP Tool |
+| **Data model** | Declarative view entity | `@Entity` JPA class | Pydantic `BaseModel` | `AgentState TypedDict` |
+| **Interface contract** | Declared behavior contract | Java `interface` | `Protocol` / ABC | `BaseAgent` abstract class |
+| **Business logic** | Behavior implementation | `@Service` class | Concrete service class | Agent class + LLM calls |
+| **Callable operation** | Business-object action | `@Transactional` method | Route handler function | `AgentTool` / MCP Tool |
 | **Auto quality gate** | Validation (refuses a change; a determination derives values and is not a gate) | Spring `@Aspect` / AOP | Middleware / decorator | `CriticAgent` |
 | **Exposure layer** | OData Service Binding | `@RestController` | `FastAPI APIRouter` | `/workflow` endpoint |
 | **Async events** | Application events inside one system; durable delivery between systems needs asynchronous remote calls or a message broker | Spring Kafka `@KafkaListener` | SQS worker / consumer | Broker and idempotent consumer |
-| **Observability** | Application log and runtime monitoring (static code checks such as ATC belong with CI quality gates, not observability) | Micrometer + Actuator | structlog + OTel + CloudWatch | `observability/` module |
+| **Observability** | Application log and runtime monitoring (static code checks belong with CI quality gates, not observability) | Micrometer + Actuator | structlog + OTel + CloudWatch | `observability/` module |
 | **Governance** | Authorization Objects + Validations | Spring Security + `@Validated` | `policies/` YAML + OPA | CriticAgent SLO gate + policy engine |
-| **Deployment** | SAP CTS+ transport | Docker + Helm + kubectl | ECS Fargate + GitHub Actions | GitHub Actions → ECR → ECS deploy |
+| **Deployment** | Change transport with approval gates | Docker + Helm + kubectl | ECS Fargate + GitHub Actions | GitHub Actions → ECR → ECS deploy |
 
 ## Agent Architecture Detail
 

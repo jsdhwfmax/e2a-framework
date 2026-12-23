@@ -437,12 +437,12 @@ A declared behavior contract in a managed enterprise application framework is no
 
 The cross-runtime comparison that contributed to the framework remains useful when read as **architectural correspondence rather than technology identity**.
 
-| Architectural Layer | SAP RAP | Spring Boot | FastAPI/Python | Agentic Runtime |
+| Architectural Layer | Managed enterprise application framework | Spring Boot | FastAPI/Python | Agentic Runtime |
 |---|---|---|---|---|
-| Data model | CDS View Entity | `@Entity` / DTO | Pydantic model | Agent / workflow state |
-| Interface contract | Behavior Definition | Java interface | Protocol / ABC | Base agent/workflow contract |
-| Business logic | Behavior Implementation | `@Service` | Concrete service | Agent + deterministic services |
-| Callable operation | RAP Action | Transactional method | Route / service operation | Tool / command |
+| Data model | Declarative view entity | `@Entity` / DTO | Pydantic model | Agent / workflow state |
+| Interface contract | Declared behavior contract | Java interface | Protocol / ABC | Base agent/workflow contract |
+| Business logic | Behavior implementation | `@Service` | Concrete service | Agent + deterministic services |
+| Callable operation | Business-object action | Transactional method | Route / service operation | Tool / command |
 | Quality gate | Determination / validation | Aspect / validator | Middleware / decorator | Evaluator / critic gate |
 | Exposure | Service Binding / OData | Controller | FastAPI route | Workflow endpoint |
 | Async integration | Event framework | Kafka listener | Queue worker | Async workflow / conditional edge |
