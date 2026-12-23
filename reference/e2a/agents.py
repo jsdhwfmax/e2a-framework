@@ -64,7 +64,7 @@ class BaseAgent(ABC, _PropagationMixin):
         creates it when run() is called on its own (e.g. in a unit test). Assumes `state`
         already passed BaseValidationService.validate().
 
-        v1.2 (BOPF-style contract): a hook that declares `ctx` receives exactly the
+        v1.2 (declared-parameter contract): a hook that declares `ctx` receives exactly the
         parameters it declares, from those its step offers:
           _prepare(state, ctx, io_read, messages)                  read facts; no side effects
           _apply_policy(state, ctx, io_read, messages, failed_keys) the agent's own authorization

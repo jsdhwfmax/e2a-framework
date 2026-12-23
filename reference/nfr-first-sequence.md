@@ -7,12 +7,12 @@
 
 | Phase | What Gets Built | Enterprise Equivalent | Why First |
 |---|---|---|---|
-| **1. Scaffold** | Folder structure, Poetry env, pre-commit hooks | ABAP package + transport setup | Forces architecture decisions before any code exists |
-| **2. IaC** | Terraform: ECS, ALB, API Gateway, SQS/DLQ, OpenSearch, Secrets Manager | SAP system landscape (DEV → QA → PROD) | Infrastructure reproducible and auditable from day one |
-| **3. Observability** | structlog, OTel/X-Ray, CloudWatch metrics, SLO checker, error budget | CDS analytical views + ATC runtime monitoring | Every feature deployed into a monitored environment |
-| **4. CI/CD** | GitHub Actions: OIDC auth, RAGAS eval gate, Trivy scan, auto-rollback | SAP CTS+ transport with ATC approval gates | Quality gates enforced before any logic ships |
-| **5. NFRs** | Circuit breakers, retry/backoff, FinOps token routing, policy-as-code, LLM cache | ABAP Unit test harness + authorisation framework | Resilience and governance baked in, not bolted on |
-| **6. Business Logic** | Agents, RAG pipeline, tool microservices | BIMP classes, determinations, actions | Built on a production-ready foundation from day one |
+| **1. Scaffold** | Folder structure, Poetry env, pre-commit hooks | Application package + transport setup | Forces architecture decisions before any code exists |
+| **2. IaC** | Terraform: ECS, ALB, API Gateway, SQS/DLQ, OpenSearch, Secrets Manager | Three-tier system landscape (DEV → QA → PROD) | Infrastructure reproducible and auditable from day one |
+| **3. Observability** | structlog, OTel/X-Ray, CloudWatch metrics, SLO checker, error budget | Analytical views + runtime monitoring | Every feature deployed into a monitored environment |
+| **4. CI/CD** | GitHub Actions: OIDC auth, RAGAS eval gate, Trivy scan, auto-rollback | Change transport with static-check approval gates | Quality gates enforced before any logic ships |
+| **5. NFRs** | Circuit breakers, retry/backoff, FinOps token routing, policy-as-code, LLM cache | Built-in unit test harness + authorisation framework | Resilience and governance baked in, not bolted on |
+| **6. Business Logic** | Agents, RAG pipeline, tool microservices | Behavior implementation classes, derivation rules, actions | Built on a production-ready foundation from day one |
 
 ## Why This Order Matters
 
@@ -31,7 +31,7 @@ Terraform follows the same four-phase lifecycle as a unit test framework.
 Both exist to produce reproducible, auditable, controlled environments
 from parameterised inputs.
 
-| Phase | Terraform | Unit Test Framework (ABAP AUnit) |
+| Phase | Terraform | Unit Test Framework (built-in) |
 |---|---|---|
 | **Setup** | `terraform init` — downloads providers, initialises state backend | `SETUP` method — initialises test harness |
 | **Controlled Inputs** | `variables.tf` — parameterised config (region, CPU, model IDs) | Test doubles / mock objects — controlled inputs |

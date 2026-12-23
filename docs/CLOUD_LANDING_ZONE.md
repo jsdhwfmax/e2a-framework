@@ -532,7 +532,7 @@ The three active portfolio projects directly instantiate this cloud landing zone
 | **Project**                       | **Framework Stack Applied**                | **Landing Zone Pattern**                                  | **Key Architectural Demonstration**                                                                                                                                                                                         |
 | **payment-reconciliation-engine** | Deterministic matching and E2A exception triage | AWS or GCP | Conditional transactions and ledger idempotency govern adjustments. |
 | **order-to-cash-agentic-ai** | Governed specialist workflow | GCP | O2CWorkflow uses E2A Steps and Route with one claim. |
-| **financial-settlement-platform** | G2C → E2A → A2C → P0 + Java 21 Spring Boot | EKS + RDS + ElastiCache + Python G2C generators           | Java abstract class (BaseSettlementAgent) as landing zone blueprint; REF_ELEM_KEY idempotency as private method pattern; SAP TM financial integrity controls mapped to DynamoDB conditional write + UNIQUE INDEX invariant. |
+| **financial-settlement-platform** | G2C → E2A → A2C → P0 + Java 21 Spring Boot | EKS + RDS + ElastiCache + Python G2C generators           | Java abstract class (BaseSettlementAgent) as landing zone blueprint; REF_ELEM_KEY idempotency as private method pattern; transportation charges-and-settlement financial integrity controls mapped to DynamoDB conditional write + UNIQUE INDEX invariant. |
 
 > **PORTFOLIO EFFICIENCY CLAIM**
 >

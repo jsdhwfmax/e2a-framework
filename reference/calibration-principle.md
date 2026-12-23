@@ -37,17 +37,17 @@ Ask these three questions before deciding where integrity controls live:
 
 | Payment Scenario | Complexity | Appropriate Layer | Pattern Applied |
 |---|---|---|---|
-| SAP TM Charge Management — rate tables, calculation levels, revised carrier invoices, dispute management | VERY HIGH | Business logic | Reference Key based deterministic mapping, Completely Invoiced gate, first-class Dispute workflow |
+| Transportation charge management — rate tables, calculation levels, revised carrier invoices, dispute management | VERY HIGH | Business logic | Reference Key based deterministic mapping, Completely Invoiced gate, first-class Dispute workflow |
 | Distributed financial settlement — multi-service saga, cross-ledger posting, regulatory reporting | HIGH | Business logic | Saga + compensation, `@Idempotent` AOP, double-entry DB invariant, RAG audit |
 | E-commerce checkout — fixed price, single charge type | MEDIUM | API layer | Idempotency key header, payment gateway dedup, standard retry |
 | SaaS subscription billing — fixed monthly, same account | LOW | Infrastructure layer | SQS message deduplication ID, exactly-once delivery setting |
 | P2P transfer — known sender, receiver, fixed amount | LOW | Infrastructure layer | API idempotency key on payment API call; DLQ for failed sends |
 
-## The SAP TM Origin
+## The Charge-Management Origin
 
-SAP TM Charge Management scores HIGH on all three factors:
+Transportation charge management in an enterprise charges and settlement platform scores HIGH on all three factors:
 
-| SAP TM Mechanism | What It Enforces | Cloud-Native Equivalent |
+| Charge-management mechanism | What It Enforces | Cloud-Native Equivalent |
 |---|---|---|
 | Reference Key — business identity key | Deterministic 1:1 charge-to-settlement mapping — revised amounts route as valid updates, never duplicates | Client-supplied `X-Idempotency-Key` + Redis `SETNX` `@Idempotent` AOP |
 | "Completely Invoiced" gate | Ledger posting blocked until business confirms invoice is final — immutable by contract, not by code | `SettlementState.COMPLETED` as sole pre-condition for ledger write |

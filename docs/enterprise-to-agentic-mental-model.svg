@@ -1,6 +1,6 @@
 <svg width="680" height="480" viewBox="0 0 680 480" xmlns="http://www.w3.org/2000/svg" role="img">
-  <title>SAP RAP to Python Agentic Stack — mental model mapping</title>
-  <desc>Each layer of SAP RAP Managed Architecture maps 1:1 to a Python Agentic Stack component: OData Service maps to FastAPI Routers, Behavior Implementation to Agent Classes, BDEF to BaseAgent abstract class, CDS Entity to AgentState TypedDict.</desc>
+  <title>Managed enterprise application framework to Python agentic stack — mental model mapping</title>
+  <desc>Each layer of a managed enterprise application framework corresponds to a Python Agentic Stack component: OData Service maps to FastAPI Routers, Behavior Implementation to Agent Classes, the declared behavior contract to the BaseAgent abstract class, the declarative entity to AgentState TypedDict.</desc>
 
   <style>
     text { font-family: -apple-system, "Segoe UI", Arial, sans-serif; fill: #1a1a1a; }
@@ -38,8 +38,8 @@
 
   <!-- ROW 1: Headers -->
   <rect x="15" y="20" width="252" height="56" rx="8" class="box-blue"/>
-  <text x="141" y="42" text-anchor="middle" class="label-title text-blue">RAP Managed Architecture</text>
-  <text x="141" y="62" text-anchor="middle" class="label-sub text-sub-blue">(SAP ABAP)</text>
+  <text x="141" y="42" text-anchor="middle" class="label-title text-blue">Managed Enterprise Framework</text>
+  <text x="141" y="62" text-anchor="middle" class="label-sub text-sub-blue">(model-driven business objects)</text>
 
   <rect x="413" y="20" width="252" height="56" rx="8" class="box-green"/>
   <text x="539" y="42" text-anchor="middle" class="label-title text-green">Python Agentic Stack</text>
@@ -68,7 +68,7 @@
 
   <!-- ROW 4: Abstract definition -->
   <rect x="15" y="252" width="252" height="56" rx="6" class="box-amber"/>
-  <text x="141" y="274" text-anchor="middle" class="label-title text-amber">Behavior Definition (BDEF)</text>
+  <text x="141" y="274" text-anchor="middle" class="label-title text-amber">Declared Behavior Contract</text>
   <text x="141" y="294" text-anchor="middle" class="label-sub text-sub-amber">Operation declarations</text>
 
   <rect x="413" y="252" width="252" height="56" rx="6" class="box-amber"/>
@@ -80,7 +80,7 @@
 
   <!-- ROW 5: Global structure -->
   <rect x="15" y="324" width="252" height="56" rx="6" class="box-blue"/>
-  <text x="141" y="346" text-anchor="middle" class="label-title text-blue">CDS Entity</text>
+  <text x="141" y="346" text-anchor="middle" class="label-title text-blue">Declarative Entity</text>
   <text x="141" y="366" text-anchor="middle" class="label-sub text-sub-blue">Global structure</text>
 
   <rect x="413" y="324" width="252" height="56" rx="6" class="box-blue"/>
