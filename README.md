@@ -443,7 +443,7 @@ The cross-runtime comparison that contributed to the framework remains useful wh
 | Interface contract | Declared behavior contract | Java interface | Protocol / ABC | Base agent/workflow contract |
 | Business logic | Behavior implementation | `@Service` | Concrete service | Agent + deterministic services |
 | Callable operation | Business-object action | Transactional method | Route / service operation | Tool / command |
-| Quality gate | Determination / validation | Aspect / validator | Middleware / decorator | Evaluator / critic gate |
+| Quality gate | Validation (derivation rules derive values) | Aspect / validator | Middleware / decorator | Evaluator / critic gate |
 | Exposure | Service Binding / OData | Controller | FastAPI route | Workflow endpoint |
 | Async integration | Event framework | Kafka listener | Queue worker | Async workflow / conditional edge |
 | Observability | Platform/runtime telemetry | Micrometer / Actuator | OTel / structured logging | Agent/tool/evaluation telemetry |
