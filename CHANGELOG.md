@@ -5,6 +5,7 @@ All notable changes to the E2A framework documents and reference code.
 ## Unreleased
 
 - **CQRS governance fix (E2A-004):** `BaseOrchestrator.execute()` passed `io_config` to `enforce_governance_gate()` both by position and by name, so every command and query failed with a `TypeError` when a governance engine was attached. The gate now receives it once. `tests/test_cqrs_governance.py` covers a command, a query and a refusal. The two listings in the CQRS playbook are updated.
+- **Implementation Playbook, same correction:** the `BaseAgent.run()` listing and its description passed `io_config` to the governance gate twice too. The shipped `e2a.agents` code was already right.
 
 ## v1.19.0 • The configuration schema
 
