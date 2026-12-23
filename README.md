@@ -18,6 +18,8 @@ It focuses on the boundary where probabilistic reasoning meets deterministic ent
 
 For a read-only walkthrough of how applications consume E2A contracts, orchestration and A2C, see the [Agent Framework Studio](https://enterprise-agentic-showcase-cvbpnzmp8t3d5r8s8eoz7j.streamlit.app/framework-studio). It does not import or run the frameworks.
 
+<!-- design-docs-link -->**Design documents:** [this repository's design documents, Markdown and PDF](#design-documents) · [every design document across the portfolio](https://github.com/subhamviky/subhamviky/blob/main/DESIGN_DOCUMENTS.md)<!-- /design-docs-link -->
+
 ## Challenges handled at a glance
 
 **E2A is a framework for building enterprise agentic AI services.** It handles the cross-cutting challenges, so a service's own code holds only its business logic:
@@ -849,3 +851,20 @@ Architecture R&D focused on enterprise distributed systems, cloud-native moderni
 ## Trademarks and ecosystem note
 
 All trademarks, service marks, and logos referenced in architecture examples are the property of their respective owners. References to AWS, Google Cloud, Microsoft Azure, Meta, LangGraph, and other technologies are for educational and architectural purposes and do not imply endorsement.
+
+<!-- design-docs:begin -->
+## Design documents
+
+Each design document is Markdown here, with a PDF copy to view or download where one exists.
+
+| Document | Read | PDF |
+|---|---|---|
+| E2A framework: agentic core (HLD and LLD) | [Markdown](docs/design/core/E2A_FRAMEWORK_DESIGN.md) | [View](docs/design/core/E2A_Framework_Design_Document.pdf) · [Download](https://github.com/subhamviky/e2a-framework/raw/main/docs/design/core/E2A_Framework_Design_Document.pdf) |
+| Deterministic CQRS profile | [Markdown](docs/design/cqrs/E2A_CQRS_DESIGN.md) | [View](docs/design/cqrs/E2A_CQRS_Design_Document.pdf) · [Download](https://github.com/subhamviky/e2a-framework/raw/main/docs/design/cqrs/E2A_CQRS_Design_Document.pdf) |
+| AI-DLC profile (AI-assisted SDLC) | [Markdown](docs/design/aidlc/E2A_AIDLC_DESIGN.md) | [View](docs/design/aidlc/E2A_AIDLC_Design_Document.pdf) · [Download](https://github.com/subhamviky/e2a-framework/raw/main/docs/design/aidlc/E2A_AIDLC_Design_Document.pdf) |
+| Framework family system design | [Markdown](docs/design/system/E2A_FAMILY_SYSTEM_DESIGN.md) | [View](docs/design/system/E2A_Family_System_Design_Document.pdf) · [Download](https://github.com/subhamviky/e2a-framework/raw/main/docs/design/system/E2A_Family_System_Design_Document.pdf) |
+| **Reference:** Master abstraction reference | — | [View](docs/E2A_Master_Abstraction_Reference.pdf) · [Download](https://github.com/subhamviky/e2a-framework/raw/main/docs/E2A_Master_Abstraction_Reference.pdf) |
+| **Records:** Engineering records (ADRs, security, operations) | [Folder](docs/engineering/) | [View](docs/engineering/E2A_Framework_Engineering_Records.pdf) · [Download](https://github.com/subhamviky/e2a-framework/raw/main/docs/engineering/E2A_Framework_Engineering_Records.pdf) |
+
+Every design document across the portfolio, in one table: [design document index](https://github.com/subhamviky/subhamviky/blob/main/DESIGN_DOCUMENTS.md).
+<!-- design-docs:end -->
