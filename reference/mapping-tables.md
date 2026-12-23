@@ -10,7 +10,7 @@
 | **Interface contract** | Declared behavior contract | Java `interface` | `Protocol` / ABC | `BaseAgent` abstract class |
 | **Business logic** | Behavior implementation | `@Service` class | Concrete service class | Agent class + LLM calls |
 | **Callable operation** | Business-object action | `@Transactional` method | Route handler function | `AgentTool` / MCP Tool |
-| **Auto quality gate** | Validation (refuses a change; a determination derives values and is not a gate) | Spring `@Aspect` / AOP | Middleware / decorator | `CriticAgent` |
+| **Auto quality gate** | Validation (refuses a change; a derivation rule derives values and is not a gate) | Spring `@Aspect` / AOP | Middleware / decorator | `CriticAgent` |
 | **Exposure layer** | OData Service Binding | `@RestController` | `FastAPI APIRouter` | `/workflow` endpoint |
 | **Async events** | Application events inside one system; durable delivery between systems needs asynchronous remote calls or a message broker | Spring Kafka `@KafkaListener` | SQS worker / consumer | Broker and idempotent consumer |
 | **Observability** | Application log and runtime monitoring (static code checks belong with CI quality gates, not observability) | Micrometer + Actuator | structlog + OTel + CloudWatch | `observability/` module |
