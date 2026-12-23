@@ -397,7 +397,7 @@ Clients upload audio, documents and images by presigned URL to an isolated intak
 |---|---|---|
 | `tenant_id`, `correlation_id`, `idempotency_key` | R/W | Propagation fields (written back by `execute()` and `run()`). |
 | `intent` | R | Passed to `_get_agent()`. |
-| `requires_human_approval`, `approval_granted` | R | Trigger dehydration in the governance gate. |
+| `requires_human_approval`, `approval_granted` | R | Trigger dehydration in the governance gate. `BaseWorkflow.execute()` removes `approval_granted`, `approved_by` and `checkpoint_id` from the request: only `resume()` sets them. |
 | `pending_mcp_tool_execution` | R | Triggers `_verify_sandbox_profile()`. |
 | `cumulative_tokens_used` | R/W | Accumulated by `run()`; compared with `max_token_budget` by governance. |
 | `response` | W | The (fallback-replaced, redacted) model response. |

@@ -116,6 +116,10 @@ class ResumeRefused(GovernanceRefusal, PermissionError):
     code = 'RESUME_REFUSED'
 
 
+# written by resume() and by a pause; removed from every incoming request
+_APPROVAL_FIELDS = ('approval_granted', 'approved_by', 'checkpoint_id')
+
+
 def _snapshot(state: Dict[str, Any]) -> Dict[str, Any]:
     body = {k: v for k, v in state.items() if k not in ('message_log', 'failed_keys')}
     try:
@@ -136,8 +140,17 @@ class BaseWorkflow(ABC, _PropagationMixin):
         generated from scratch.
 
         v1.2: when _build_workflow declares `ctx`, the workflow runs as declared Steps
-        (see Steps); otherwise exactly as in v1.1."""
-        config = config or {}
+        (see Steps); otherwise exactly as in v1.1.
+
+        An approval in the request does not count: only resume() approves (E2A-003)."""
+        given = [name for name in _APPROVAL_FIELDS if state.pop(name, None)]
+        if 'approval_granted' in given:
+            logging.warning('%s: approval_granted in the request is ignored; only resume() approves',
+                            type(self).__name__)
+        return self.__run(state, config or {}, kwargs)
+
+    def __run(self, state, config, kwargs):
+        """Behind the public entrance: here state['approval_granted'] is resume()'s own mark."""
         if declares_ctx(self._build_workflow):
             return self.__execute_steps(state, config, kwargs)
         given_ctx = kwargs.pop('ctx', None)       # v1.2: a caller may pass the request context
@@ -303,7 +316,7 @@ class BaseWorkflow(ABC, _PropagationMixin):
             state.update(status='REJECTED', message_log=[], failed_keys=[])
             return state
         if checkpoint.get('step') is None:          # paused by a v1.1 workflow: run it again, approved
-            return self.execute(state, config, ctx=ctx, **kwargs)
+            return self.__run(state, config, dict(kwargs, ctx=ctx))
         return self.__execute_steps(state, config, kwargs, ctx=ctx, start_at=checkpoint['step'],
                                     fingerprint=checkpoint.get('fingerprint'))
 
