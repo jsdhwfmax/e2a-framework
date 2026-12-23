@@ -359,7 +359,7 @@ All keys resolve through `resolve_config(key, config, kwargs, scope=None)` from 
 | `commit_gate_enabled` | `True` | `_commit_gate()` (CQRS mixin reads kwargs/config only — see Section 15). |
 | `dlq_queue_url` | none | `_send_to_dlq()`. |
 | `strict_mode` | `True` | `validate()`: no validator registered → invalid. |
-| `max_latency` | 1.0 s (scope CQRS) | Latency SLO at the end of `mutate()` and `fetch()`. |
+| `max_latency` | 1.0 s (scope CQRS) | Latency SLO at the end of `mutate()` (logged) and `fetch()` (raised). |
 | `request_deadline_seconds` | 0 (none) | Origin of `deadline`. |
 | `idempotency_lease_seconds` | 300 | `IN_PROGRESS` claim expiry. |
 | `idempotency_ttl_seconds` | 86 400 | Retention of settled keys for replay (GC only). |
@@ -487,7 +487,7 @@ Each contract card lists the class's purpose, its collaborators and invariants, 
 
 | Method | Kind | Signature → returns | Contract |
 |---|---|---|---|
-| `mutate` | entry | `(payload: dict, config: dict = None, **kwargs) → dict` | Pops `failed_keys` from kwargs. `input_dto_model(**payload)`; pydantic `ValidationError` → logs `dto_validation_failed` and raises `ValueError` (deterministic). If a key exists and `_commit_gate()` rejects → returns `output_dto_model(status='blocked', reason='commit_gate_rejection').dict()`. `deadline.check()` → `DeadlineExceeded`. Then the fixed write order. Measures latency; > `max_latency` (scope CQRS) → `NFRViolationError`. Returns `processed_dto.dict()`. |
+| `mutate` | entry | `(payload: dict, config: dict = None, **kwargs) → dict` | Pops `failed_keys` from kwargs. `input_dto_model(**payload)`; pydantic `ValidationError` → logs `dto_validation_failed` and raises `ValueError` (deterministic). If a key exists and `_commit_gate()` rejects → returns `output_dto_model(status='blocked', reason='commit_gate_rejection').dict()`. `deadline.check()` → `DeadlineExceeded`. Then the fixed write order. Measures latency; > `max_latency` (scope CQRS) → logs `command_latency_slo_breached`. Returns `processed_dto.dict()`. |
 | `_execute_business_logic` | hook | `(validated_input: BaseModel, config, **kwargs) → BaseModel` | Pure domain decision producing the output DTO. No I/O to the outbox or cache. May set `outcome` on the DTO for external side effects. |
 | `_entity_key` | default | `(processed_dto, **kwargs) → str \| None` | Durable aggregate key. `None` (default) opts out of OCC. Return e.g. `f"{tenant}:order:{id}"` to opt in. |
 | `_commit_versioned` | default | `(processed_dto, config, **kwargs) → CommitResult \| None` | With an entity key and a bound `BaseTransactionalStore`: `put_if_version(key, dto.dict(), expected_version, config, fencing_token=…)`. `CONFLICT` / `FENCED` → `ConcurrencyConflict`. Override to commit aggregate and outbox in one store transaction. |
@@ -596,7 +596,7 @@ Each contract card lists the class's purpose, its collaborators and invariants, 
 | `ValueError` (missing tenant) | `execute()` pre-check | Propagates to the caller (no claim taken). |
 | `DehydrationInterrupt` | Governance gate | `status = AWAITING_WEBHOOK`; claim `fail(retryable=True)`; no DLQ. |
 | `ConcurrencyConflict` | `_commit_versioned()` | `status = CONFLICT`; `conflict` set; claim `fail(retryable=True)`; no DLQ. |
-| `NFRViolationError` (quota, latency) | Governance gate, `mutate()`, `fetch()` | Generic branch: `failed_keys += key`; `_handle_error()`; claim `fail(retryable=True)`; DLQ for commands. |
+| `NFRViolationError` (quota, latency) | Governance gate, `fetch()` | Generic branch: `failed_keys += key`; `_handle_error()`; claim `fail(retryable=True)`; DLQ for commands. |
 | `DeadlineExceeded` | `Deadline.check()` | As `NFRViolationError` (subclass). |
 | `AdmissionTimeout` | `get_or_load()` follower with policy `raise` | As `NFRViolationError` (query path: no DLQ). |
 | `ValueError` / `TypeError` / `PermissionError` | DTO validation, hooks | Generic branch; claim `fail(retryable=False)` → `FAILED_FINAL`; DLQ for commands. |
@@ -764,9 +764,9 @@ Baseline load reuses the agentic landing zone: 20,000 daily active tenants × 5,
 | Query P99, cache miss | Single-flight replica read + hydrate | < 150 ms |
 | Command P99, accepted | T0/T1 synchronous portion (202) | < 200 ms |
 | Command end to end | Outbox + fan-out + Saga | < 5 s |
-| In-code SLO | `max_latency`, scope CQRS | 1.0 s per `mutate()` / `fetch()` |
+| In-code SLO | `max_latency`, scope CQRS | 1.0 s per `mutate()` (logged) / `fetch()` (raised) |
 
-P99 targets are ceilings measured in the platform; the only self-enforcing limit in code is `max_latency`.
+P99 targets are ceilings measured in the platform; the only self-enforcing limits in code are the request deadline and `max_latency` of `fetch()`.
 
 ### 12.2 Capacity sizing
 
@@ -885,7 +885,7 @@ Tests below run against the in-memory doubles in `e2a_inmemory_adapters.py`. Row
 | — | Consumer saturation | Prefetch holds; pool not exhausted | *runtime* |
 | — | Rolling deploy under load | Drain within bound; no key left `IN_PROGRESS` past lease | *runtime* |
 
-Recommended additions, derived from the observations in Section 15: a latency-SLO breach after a successful commit; an empty query result; a short-circuited request reaching the telemetry backend.
+Recommended additions, derived from the observations in Section 15: an empty query result; a short-circuited request reaching the telemetry backend.
 
 ## 15. Implementation Reality, Gaps and Design Observations
 
@@ -895,7 +895,7 @@ The following were found by reading the reference implementation against this de
 
 | ID | Observation | Effect | Recommendation |
 |---|---|---|---|
-| O-1 | `mutate()` checks the latency SLO **after** the aggregate, outbox and cache writes. | A slow but successful command raises `NFRViolationError`: its key is dead-lettered and settled `FAILED_RETRYABLE`, so a redelivery executes it again. Without `_entity_key()` OCC this duplicates the outbox record (reproduced). | Record the breach as a metric / log after commit instead of raising, or set `state['outcome'] = COMMITTED` before the check so settlement completes the claim. |
+| O-1 (resolved after v1.19.0) | `mutate()` checked the latency SLO **after** the aggregate, outbox and cache writes. | A slow but successful command raised `NFRViolationError`: its key was dead-lettered and settled `FAILED_RETRYABLE`, so a redelivery executed it again. Without `_entity_key()` OCC this duplicated the outbox record (reproduced). | Fixed: the breach is logged as `command_latency_slo_breached` and the command returns its result (`tests/test_cqrs_slow_command.py`). |
 | O-2 | `fetch()` calls `output_dto_model(**db_data)` even when `_execute_db_read()` returns `None`. | A not-found read raises `TypeError` instead of a typed not-found (reproduced on both cache paths). | Return an empty-but-valid dict from the hook, or treat `None` as not-found before marshalling. |
 | O-3 | `__short_circuit()` returns before the `try`/`finally`. | Replays, in-progress and conflict short-circuits are logged into `state['message_log']` but never shipped to `observability_engine`. | Ship telemetry on the short-circuit path, or count replays in the store adapter (`e2a.idempotency.replays_total`). |
 | O-4 | `_circuit_breaker()` is abstract but never called by the base gate. | Circuit breaking only happens if a subclass calls it from a hook. | Call it from service hooks around dependency calls, or use `ResiliencePolicy` from `e2a_base.py`. |
