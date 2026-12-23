@@ -136,8 +136,8 @@ class TokenBudgetStage(IngressStage):
 class ApprovalStage(IngressStage):
     """Pauses the workflow for a human decision. `required(state, ctx)` decides whether
     this request needs approval (default: state['requires_human_approval']); a request
-    that carries state['approval_granted'] passes. The workflow stores the checkpoint
-    and continues it with resume()."""
+    that carries state['approval_granted'] passes. Only resume() sets it: execute() removes
+    it from the request. The workflow stores the checkpoint and continues it with resume()."""
     name = 'approval'
     phase = 'decide'
 
