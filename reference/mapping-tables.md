@@ -22,14 +22,14 @@
 | Python Component | Enterprise OOP equivalent | Managed-framework equivalent | Role |
 |---|---|---|---|
 | `AgentState TypedDict` | Global data-dictionary structure | Declarative view entity | Central data model passed across all components |
-| `IF_AGENT` interface | Interface | Declared behavior contract | Contract — declares operations all agents must implement |
+| Agent interface (`Protocol`) | Interface | Declared behavior contract | Contract — declares operations all agents must implement |
 | `BaseAgent` abstract class | Abstract Superclass | Abstract behavior implementation | Shared LLM setup, token tracking — not directly instantiated |
-| `RouterAgent` | Inherited class — classifyIntent | Concrete behavior implementation — intent determination | Routes query to correct downstream agent |
+| `RouterAgent` | Inherited class — classifyIntent | Concrete behavior implementation — intent classification | Routes query to correct downstream agent |
 | `KnowledgeAgent` | Inherited class — retrieveAndRespond | Concrete behavior implementation — RAG-based action | Grounded Q&A with mandatory citations |
 | `OrderOpsAgent` | Inherited class — processOrder | Concrete behavior implementation — transactional action | Order creation, stock checks, idempotent writes |
 | `FinanceAgent` | Inherited class — evaluateRisk | Concrete behavior implementation — approval/validation | Risk scoring, approval gates, escalation routing |
-| `CriticAgent` | Validation class | Post-processing Determination | Auto-triggered groundedness scoring; SLO >= 0.85 enforced |
-| `Steps / Route` | Workflow dispatcher | Determinations + Actions sequence | Conditional routing between agents using workflow state |
+| `CriticAgent` | Validation class | Post-save derivation rule | Auto-triggered groundedness scoring; SLO >= 0.85 enforced |
+| `Steps / Route` | Workflow dispatcher | Derivation rules + actions sequence | Conditional routing between agents using workflow state |
 | `FastAPI APIRouter` | Service binding | Service Definition + Binding | Exposes agent workflow as OData-equivalent HTTP endpoint |
 
 ## RAG Pipeline Mapping
@@ -37,11 +37,11 @@
 | Python Component | Enterprise OOP | Managed framework | Purpose |
 |---|---|---|---|
 | `rag/index_config.py` | Abstract Persistence Class | Declarative entity + data definition | Defines OpenSearch schema (KNN vector + BM25 text) |
-| `rag/embeddings.py` | Utility class | Determination for derived fields | Converts text to semantic vectors |
-| `rag/chunker.py` | Data transformation class | Behavior Determination for child entities | Splits documents into overlapping chunks with metadata |
+| `rag/embeddings.py` | Utility class | Derivation rule for derived fields | Converts text to semantic vectors |
+| `rag/chunker.py` | Data transformation class | Derivation rule for child entities | Splits documents into overlapping chunks with metadata |
 | `rag/indexer.py` | Controller class | Action class — bulk ingestion | Read docs → chunk → embed → index to OpenSearch |
-| `rag/retriever.py` | Search class — multi-strategy | Determination for ranked results | Hybrid: BM25 + KNN → Reciprocal Rank Fusion |
-| `rag/reranker.py` | Validation class | Determination for precision refinement | Cross-encoder reranker improves top-k precision |
+| `rag/retriever.py` | Search class — multi-strategy | Derivation rule for ranked results | Hybrid: BM25 + KNN → Reciprocal Rank Fusion |
+| `rag/reranker.py` | Validation class | Derivation rule for precision refinement | Cross-encoder reranker improves top-k precision |
 | `rag/evaluator.py` | Test class | Static check / unit test | RAGAS: faithfulness, relevancy, precision, recall |
 
 ## Tool Call Architecture Mapping

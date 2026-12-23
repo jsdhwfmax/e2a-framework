@@ -12,7 +12,7 @@
 | **3. Observability** | structlog, OTel/X-Ray, CloudWatch metrics, SLO checker, error budget | Analytical views + runtime monitoring | Every feature deployed into a monitored environment |
 | **4. CI/CD** | GitHub Actions: OIDC auth, RAGAS eval gate, Trivy scan, auto-rollback | Change transport with static-check approval gates | Quality gates enforced before any logic ships |
 | **5. NFRs** | Circuit breakers, retry/backoff, FinOps token routing, policy-as-code, LLM cache | Built-in unit test harness + authorisation framework | Resilience and governance baked in, not bolted on |
-| **6. Business Logic** | Agents, RAG pipeline, tool microservices | Behavior implementation classes, determinations, actions | Built on a production-ready foundation from day one |
+| **6. Business Logic** | Agents, RAG pipeline, tool microservices | Behavior implementation classes, derivation rules, actions | Built on a production-ready foundation from day one |
 
 ## Why This Order Matters
 

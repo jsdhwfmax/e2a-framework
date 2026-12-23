@@ -1,8 +1,7 @@
 """E2A: the declared-parameter propagation contract (v1.2).
 
-Every lifecycle hook receives role-separated, declared parameters, as a business-object framework
-determination receives is_ctx, it_key, io_read, io_modify, eo_message and
-et_failed_key:
+Every lifecycle hook receives role-separated, declared parameters, and declares only the ones it
+uses:
 
     ctx          RequestContext  input, frozen: tenant, correlation, idempotency key,
                                  deadline, settings (the resolved configuration), trace
@@ -41,7 +40,7 @@ _NOT_SETTINGS = {'llm_service', 'governance_engine', 'observability_engine', 'id
 
 @dataclass(frozen=True)
 class RequestContext:
-    """The request's identity and settings: the `is_ctx` of E2A. Frozen."""
+    """The request's identity and settings: Frozen."""
     tenant_id: Optional[str]
     correlation_id: str
     idempotency_key: Optional[str] = None
@@ -88,7 +87,7 @@ class RequestContext:
 
 
 class MessageLog:
-    """Output: messages and evidence (the `eo_message` of E2A). Appends to the request's
+    """Output: messages and evidence. Appends to the request's
     log list, the same list v1.1 code knows as message_log."""
 
     def __init__(self, entries: Optional[List[dict]] = None, correlation_id: Optional[str] = None,
@@ -118,7 +117,7 @@ class MessageLog:
 
 
 class FailedKeys:
-    """Output: keys of items that failed (the `et_failed_key` of E2A). Appends to the
+    """Output: keys of items that failed. Appends to the
     request's list, the same list v1.1 code knows as failed_keys."""
 
     def __init__(self, keys: Optional[List[str]] = None) -> None:
