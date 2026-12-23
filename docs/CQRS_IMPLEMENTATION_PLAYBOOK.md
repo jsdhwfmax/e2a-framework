@@ -216,6 +216,7 @@ class BaseOrchestrator(ABC, _PropagationMixin):
         message_log: List[dict] = []
         failed_keys: List[str] = []
         is_read = self._is_read_scenario(state, config)
+        request, requested_outcome = state, state.get('outcome')     # the caller's word, not commit evidence
 
         common = dict(correlation_id=correlation_id, tenant_id=tenant_id,
                       io_config=io_config, idempotency_key=idempotency_key,
@@ -276,8 +277,10 @@ class BaseOrchestrator(ABC, _PropagationMixin):
                 for entry in message_log:
                     logging.info(entry)  # fallback
             if owned:
+                committed = (state.get('outcome') == PhysicalOutcome.COMMITTED
+                             and (state is not request or requested_outcome != PhysicalOutcome.COMMITTED))
                 self.__settle_claim(store, idempotency_key, tenant_id, correlation_id, state,
-                                    failed_keys, dehydrated or conflicted, last_error, config)
+                                    failed_keys, dehydrated or conflicted, last_error, config, committed)
             if failed_keys and not is_read:
                 self._send_to_dlq(failed_keys, config)
             state['message_log'] = message_log
@@ -333,13 +336,15 @@ class BaseOrchestrator(ABC, _PropagationMixin):
         state['message_log'], state['failed_keys'] = message_log, []
         return state
 
-    def __settle_claim(self, store, key, tenant_id, owner, state, failed_keys, released, error, config):
+    def __settle_claim(self, store, key, tenant_id, owner, state, failed_keys, released, error, config, committed=False):
         kw = dict(config=config, tenant_id=tenant_id, owner=owner)
         outcome = state.get('outcome')
         if released:
             store.fail(key, retryable=True, **kw)      # paused or conflicted: claimable again
         elif outcome == PhysicalOutcome.UNKNOWN:
             store.fail(key, retryable=False, outcome=PhysicalOutcome.UNKNOWN, **kw)
+        elif committed:                                # a failure elsewhere never releases a committed key
+            store.complete(key, self._replayable_result(state, config), **kw)
         elif failed_keys:
             store.fail(key, retryable=not isinstance(error, _DETERMINISTIC_ERRORS), **kw)
         else:
@@ -369,6 +374,7 @@ In the `finally` block `__settle_claim()` closes the claim exactly once, owner-c
 |---|---|---|
 | Success | `complete(key, _replayable_result(state))` | `SUCCEEDED` — duplicates replay |
 | Typed `CONFLICT` (OCC / fencing) or `DehydrationInterrupt` | `fail(retryable=True)` | `FAILED_RETRYABLE` — claimable again |
+| `state['outcome'] == COMMITTED`, set during the run, although something else failed | `complete(key, _replayable_result(state))` | `SUCCEEDED` — duplicates replay, never repeat |
 | Exception that is not deterministic | `fail(retryable=True)`, key appended to `failed_keys` | `FAILED_RETRYABLE` |
 | Deterministic error (`_DETERMINISTIC_ERRORS`: validation, bad request) | `fail(retryable=False)` | `FAILED_FINAL` |
 | `state['outcome'] == UNKNOWN` | `fail(retryable=False, outcome=UNKNOWN)` | Parked as `UNKNOWN` for reconciliation; never retried or replayed blindly |
@@ -414,7 +420,9 @@ class BaseCommandService(ABC, _PropagationMixin):
         max_latency = resolve_config('max_latency', config, kwargs, scope='CQRS')
         self._log(message_log, correlation_id, 'INFO', 'command_mutation_complete', latency=round(latency, 3))
         if latency > max_latency:
-            raise NFRViolationError(f'Command latency SLO breached: {latency:.2f}s > {max_latency}s')
+            # recorded, not raised: the command is saved, and raising would release its key for a repeat
+            self._log(message_log, correlation_id, 'WARN', 'command_latency_slo_breached',
+                      latency=round(latency, 3), max_latency=max_latency)
         return processed_dto.dict()
 
     def _entity_key(self, processed_dto: BaseModel, **kwargs) -> Optional[str]:
@@ -560,7 +568,7 @@ Every key below is registered in E2A_CONFIG (Implementation Playbook Section 5),
 | `expected_version` | kwargs | Optimistic Concurrency Control comparison value. `_commit_gate()` uses it as an advisory fast-fail; `_commit_versioned()` passes it to `put_if_version`, which is the authoritative check. |
 | `dlq_queue_url` | config / kwargs / env `DLQ_QUEUE_URL` | Destination for `failed_keys` dispatch on the command path only. |
 | `io_config_prefix` | config / kwargs / env `IO_CONFIG_PREFIX` | Namespace prefix (default `io_`) used to carve `io_config` out of the full config dict. |
-| `max_latency` | config / kwargs / env `MAX_LATENCY` | Latency SLO ceiling checked at the end of `mutate()` and `fetch()` (Sections 6, 7); default `1.0s` for both — tighter than the agentic profile's `2.0s`/`5.0s` since neither CQRS path waits on an LLM or an external tool call. Raises `NFRViolationError` on breach. |
+| `max_latency` | config / kwargs / env `MAX_LATENCY` | Latency SLO ceiling checked at the end of `mutate()` and `fetch()` (Sections 6, 7); default `1.0s` for both — tighter than the agentic profile's `2.0s`/`5.0s` since neither CQRS path waits on an LLM or an external tool call. On breach, `fetch()` raises `NFRViolationError`; `mutate()` logs `command_latency_slo_breached` and returns its result, because the command is already saved. |
 | `fencing_token` | kwargs | Lease fencing token of the writer; passed to `put_if_version` so the store rejects a stale writer. |
 | `idempotency_store` | config | A `BaseIdempotencyStore`; when bound, commands claim their key atomically. Absent means no claim (set explicitly in production). |
 | `transactional_store` | config | A `BaseTransactionalStore`; when bound and `_entity_key()` returns a key, the command commits through `put_if_version`. |
@@ -577,7 +585,7 @@ Every key below is registered in E2A_CONFIG (Implementation Playbook Section 5),
 
 ## 9. Error Handling & DLQ Semantics
 
-`BaseOrchestrator.execute()` catches exceptions from either service uniformly and appends `idempotency_key` to `failed_keys`, exactly as `BaseWorkflow` does for `BaseAgent`. The one CQRS-specific branch is in the `finally` block's DLQ dispatch: `if failed_keys and not is_read`. A failed query never reaches `_send_to_dlq()` — see the Landing Zone doc's Section 6 for the reasoning. A concrete `_handle_error()` implementation should still surface a query failure to the caller as a normal error response; it simply does not enter the Saga's compensation flow. `NFRViolationError` — raised by the tenant-quota check in `enforce_governance_gate()` (Section 4.2) or by a latency-SLO breach in `mutate()`/`fetch()` (Sections 6, 7) — is not a distinct branch either; it is caught by the same `except Exception` clause as a schema-validation or outbox failure.
+`BaseOrchestrator.execute()` catches exceptions from either service uniformly and appends `idempotency_key` to `failed_keys`, exactly as `BaseWorkflow` does for `BaseAgent`. The one CQRS-specific branch is in the `finally` block's DLQ dispatch: `if failed_keys and not is_read`. A failed query never reaches `_send_to_dlq()` — see the Landing Zone doc's Section 6 for the reasoning. A concrete `_handle_error()` implementation should still surface a query failure to the caller as a normal error response; it simply does not enter the Saga's compensation flow. `NFRViolationError` — raised by the tenant-quota check in `enforce_governance_gate()` (Section 4.2) or by a latency-SLO breach in `fetch()` (Section 7) — is not a distinct branch either; it is caught by the same `except Exception` clause as a schema-validation or outbox failure.
 
 Concurrency adds four rules to this section. (1) A `ConcurrencyConflict` is caught before the generic clause, becomes `state['status'] = 'CONFLICT'`, and is never added to `failed_keys` — it is the correct answer to a lost race, not a fault. (2) A duplicate, in-progress, conflicting, recovery-required or final-failed claim returns before any service runs and never reaches the DLQ. (3) A deterministic error (`_DETERMINISTIC_ERRORS`) settles the claim as `FAILED_FINAL`, so a redelivery is not retried forever; any other error settles it as `FAILED_RETRYABLE`. (4) A command whose commit outcome is `UNKNOWN` — the write may or may not have landed — is parked for the reconciler and is never retried, replayed from the DLQ, or reported as a failure. Replaying a dead-lettered command goes through the same claim, so a replay cannot duplicate an effect that did land.
 
@@ -724,7 +732,7 @@ class DehydrationInterrupt(Exception):
 class NFRViolationError(Exception):
     """Raised when a measured non-functional requirement — the tenant request
     quota in BaseGovernanceFramework.__enforce_tenant_quota(), or the latency
-    SLO in BaseCommandService.mutate() / BaseQueryService.fetch() — is
+    SLO in BaseQueryService.fetch() (a slow command is logged, not raised) — is
     breached. Falls through the normal exception path like any other
     failure; there is no token-budget variant on this profile since neither
     path calls an LLM."""
@@ -969,6 +977,7 @@ class BaseOrchestrator(ABC, _PropagationMixin):
         message_log: List[dict] = []
         failed_keys: List[str] = []
         is_read = self._is_read_scenario(state, config)
+        request, requested_outcome = state, state.get('outcome')     # the caller's word, not commit evidence
 
         common = dict(correlation_id=correlation_id, tenant_id=tenant_id,
                       io_config=io_config, idempotency_key=idempotency_key,
@@ -1029,8 +1038,10 @@ class BaseOrchestrator(ABC, _PropagationMixin):
                 for entry in message_log:
                     logging.info(entry)  # fallback
             if owned:
+                committed = (state.get('outcome') == PhysicalOutcome.COMMITTED
+                             and (state is not request or requested_outcome != PhysicalOutcome.COMMITTED))
                 self.__settle_claim(store, idempotency_key, tenant_id, correlation_id, state,
-                                    failed_keys, dehydrated or conflicted, last_error, config)
+                                    failed_keys, dehydrated or conflicted, last_error, config, committed)
             if failed_keys and not is_read:
                 self._send_to_dlq(failed_keys, config)
             state['message_log'] = message_log
@@ -1086,13 +1097,15 @@ class BaseOrchestrator(ABC, _PropagationMixin):
         state['message_log'], state['failed_keys'] = message_log, []
         return state
 
-    def __settle_claim(self, store, key, tenant_id, owner, state, failed_keys, released, error, config):
+    def __settle_claim(self, store, key, tenant_id, owner, state, failed_keys, released, error, config, committed=False):
         kw = dict(config=config, tenant_id=tenant_id, owner=owner)
         outcome = state.get('outcome')
         if released:
             store.fail(key, retryable=True, **kw)      # paused or conflicted: claimable again
         elif outcome == PhysicalOutcome.UNKNOWN:
             store.fail(key, retryable=False, outcome=PhysicalOutcome.UNKNOWN, **kw)
+        elif committed:                                # a failure elsewhere never releases a committed key
+            store.complete(key, self._replayable_result(state, config), **kw)
         elif failed_keys:
             store.fail(key, retryable=not isinstance(error, _DETERMINISTIC_ERRORS), **kw)
         else:
@@ -1138,7 +1151,9 @@ class BaseCommandService(ABC, _PropagationMixin):
         max_latency = resolve_config('max_latency', config, kwargs, scope='CQRS')
         self._log(message_log, correlation_id, 'INFO', 'command_mutation_complete', latency=round(latency, 3))
         if latency > max_latency:
-            raise NFRViolationError(f'Command latency SLO breached: {latency:.2f}s > {max_latency}s')
+            # recorded, not raised: the command is saved, and raising would release its key for a repeat
+            self._log(message_log, correlation_id, 'WARN', 'command_latency_slo_breached',
+                      latency=round(latency, 3), max_latency=max_latency)
         return processed_dto.dict()
 
     def _entity_key(self, processed_dto: BaseModel, **kwargs) -> Optional[str]:

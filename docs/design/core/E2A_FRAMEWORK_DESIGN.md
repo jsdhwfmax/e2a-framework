@@ -397,7 +397,7 @@ Clients upload audio, documents and images by presigned URL to an isolated intak
 |---|---|---|
 | `tenant_id`, `correlation_id`, `idempotency_key` | R/W | Propagation fields (written back by `execute()` and `run()`). |
 | `intent` | R | Passed to `_get_agent()`. |
-| `requires_human_approval`, `approval_granted` | R | Trigger dehydration in the governance gate. |
+| `requires_human_approval`, `approval_granted` | R | Trigger dehydration in the governance gate. `BaseWorkflow.execute()` removes `approval_granted`, `approved_by` and `checkpoint_id` from the request: only `resume()` sets them. |
 | `pending_mcp_tool_execution` | R | Triggers `_verify_sandbox_profile()`. |
 | `cumulative_tokens_used` | R/W | Accumulated by `run()`; compared with `max_token_budget` by governance. |
 | `response` | W | The (fallback-replaced, redacted) model response. |
@@ -405,7 +405,7 @@ Clients upload audio, documents and images by presigned URL to an isolated intak
 | `status` | W | `REPLAYED`, `IN_PROGRESS`, `CONFLICT`, `RECOVERY_REQUIRED`, `FAILED_FINAL`, `AWAITING_WEBHOOK`. |
 | `idempotency_status`, `replayed` | W | Raw claim status and replay marker. |
 | `message_log`, `failed_keys` | W | Always written on exit. |
-| `steps` | W | v1.2: one record per declared step (`name`, `agent`, status `DONE` / `SKIPPED` / `FALLBACK` / `REFUSED` / `PAUSED`, latency). |
+| `steps` | W | v1.2: one record per declared step (`name`, `agent`, status `DONE` / `SKIPPED` / `FALLBACK` / `REFUSED` / `FAILED` / `PAUSED`, latency). `FALLBACK`, `REFUSED` and `FAILED` end the workflow. |
 | `refusal` | W | v1.2: a typed governance refusal (`code`, `stage`, `reason`, `retryable`). |
 | `evaluation`, `errors` | W | v1.2: `ACCEPTED` / `FALLBACK`; errors recorded by the default `_handle_error`. |
 | `slo_breached` | W | v1.1.2: latency breach recorded, not raised. |
@@ -634,7 +634,7 @@ The value types (`Deadline`, `ClaimStatus`, `ClaimResult`, `CommitResult`, `Phys
 | `__resolve_deadline` | template | `(config, kwargs) → Deadline \| None` | Pops `deadline`; else `request_deadline_seconds` > 0. |
 | `__resolve_idempotency` | template | `(state, config, **kw) → str` | Client key wins; derives only. |
 | `__short_circuit` | template | `(state, claim, log, cid, config) → dict` | Map claim status; copy replayable keys on `REPLAY`; flush logs locally; empty `failed_keys`. |
-| `__settle_claim` | template | `(store, key, tenant, owner, state, failed_keys, dehydrated, error, config)` | Dehydrated → `fail(retryable=True)`; `UNKNOWN` → park; failures → `fail(retryable = is_retryable(error))`, or the agent's `state['failure']` (v1.9.0, v1.9.1); else `complete()`. |
+| `__settle_claim` | template | `(store, key, tenant, owner, state, failed_keys, dehydrated, error, config, committed)` | Dehydrated → `fail(retryable=True)`; `UNKNOWN` → park; anything `COMMITTED` in the run → `complete()`, whatever else failed; failures → `fail(retryable = is_retryable(error))`, or the agent's `state['failure']` (v1.9.0, v1.9.1); else `complete()`. |
 
 **v1.2 — declared steps and resume.** A v1.2 workflow implements `_build_workflow(self, ctx)` and returns `Steps(...)`; `_validate_workflow` and `_get_agent` then have defaults and are not needed.
 

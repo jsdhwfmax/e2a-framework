@@ -31,7 +31,7 @@ class DehydrationInterrupt(Exception):
 class NFRViolationError(Exception):
     """Raised when a measured non-functional requirement — the tenant request
     quota in BaseGovernanceFramework.__enforce_tenant_quota(), or the latency
-    SLO in BaseCommandService.mutate() / BaseQueryService.fetch() — is
+    SLO in BaseQueryService.fetch() (a slow command is logged, not raised) — is
     breached. Falls through the normal exception path like any other
     failure; there is no token-budget variant on this profile since neither
     path calls an LLM."""
@@ -276,6 +276,7 @@ class BaseOrchestrator(ABC, _PropagationMixin):
         message_log: List[dict] = []
         failed_keys: List[str] = []
         is_read = self._is_read_scenario(state, config)
+        request, requested_outcome = state, state.get('outcome')     # the caller's word, not commit evidence
 
         common = dict(correlation_id=correlation_id, tenant_id=tenant_id,
                       io_config=io_config, idempotency_key=idempotency_key,
@@ -336,8 +337,10 @@ class BaseOrchestrator(ABC, _PropagationMixin):
                 for entry in message_log:
                     logging.info(entry)  # fallback
             if owned:
+                committed = (state.get('outcome') == PhysicalOutcome.COMMITTED
+                             and (state is not request or requested_outcome != PhysicalOutcome.COMMITTED))
                 self.__settle_claim(store, idempotency_key, tenant_id, correlation_id, state,
-                                    failed_keys, dehydrated or conflicted, last_error, config)
+                                    failed_keys, dehydrated or conflicted, last_error, config, committed)
             if failed_keys and not is_read:
                 self._send_to_dlq(failed_keys, config)
             state['message_log'] = message_log
@@ -393,13 +396,15 @@ class BaseOrchestrator(ABC, _PropagationMixin):
         state['message_log'], state['failed_keys'] = message_log, []
         return state
 
-    def __settle_claim(self, store, key, tenant_id, owner, state, failed_keys, released, error, config):
+    def __settle_claim(self, store, key, tenant_id, owner, state, failed_keys, released, error, config, committed=False):
         kw = dict(config=config, tenant_id=tenant_id, owner=owner)
         outcome = state.get('outcome')
         if released:
             store.fail(key, retryable=True, **kw)      # paused or conflicted: claimable again
         elif outcome == PhysicalOutcome.UNKNOWN:
             store.fail(key, retryable=False, outcome=PhysicalOutcome.UNKNOWN, **kw)
+        elif committed:                                # a failure elsewhere never releases a committed key
+            store.complete(key, self._replayable_result(state, config), **kw)
         elif failed_keys:
             store.fail(key, retryable=not isinstance(error, _DETERMINISTIC_ERRORS), **kw)
         else:
@@ -445,7 +450,9 @@ class BaseCommandService(ABC, _PropagationMixin):
         max_latency = resolve_config('max_latency', config, kwargs, scope='CQRS')
         self._log(message_log, correlation_id, 'INFO', 'command_mutation_complete', latency=round(latency, 3))
         if latency > max_latency:
-            raise NFRViolationError(f'Command latency SLO breached: {latency:.2f}s > {max_latency}s')
+            # recorded, not raised: the command is saved, and raising would release its key for a repeat
+            self._log(message_log, correlation_id, 'WARN', 'command_latency_slo_breached',
+                      latency=round(latency, 3), max_latency=max_latency)
         return processed_dto.dict()
 
     def _entity_key(self, processed_dto: BaseModel, **kwargs) -> Optional[str]:

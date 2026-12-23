@@ -116,6 +116,10 @@ class ResumeRefused(GovernanceRefusal, PermissionError):
     code = 'RESUME_REFUSED'
 
 
+# written by resume() and by a pause; removed from every incoming request
+_APPROVAL_FIELDS = ('approval_granted', 'approved_by', 'checkpoint_id')
+
+
 def _snapshot(state: Dict[str, Any]) -> Dict[str, Any]:
     body = {k: v for k, v in state.items() if k not in ('message_log', 'failed_keys')}
     try:
@@ -136,8 +140,17 @@ class BaseWorkflow(ABC, _PropagationMixin):
         generated from scratch.
 
         v1.2: when _build_workflow declares `ctx`, the workflow runs as declared Steps
-        (see Steps); otherwise exactly as in v1.1."""
-        config = config or {}
+        (see Steps); otherwise exactly as in v1.1.
+
+        An approval in the request does not count: only resume() approves (E2A-003)."""
+        given = [name for name in _APPROVAL_FIELDS if state.pop(name, None)]
+        if 'approval_granted' in given:
+            logging.warning('%s: approval_granted in the request is ignored; only resume() approves',
+                            type(self).__name__)
+        return self.__run(state, config or {}, kwargs)
+
+    def __run(self, state, config, kwargs):
+        """Behind the public entrance: here state['approval_granted'] is resume()'s own mark."""
         if declares_ctx(self._build_workflow):
             return self.__execute_steps(state, config, kwargs)
         given_ctx = kwargs.pop('ctx', None)       # v1.2: a caller may pass the request context
@@ -185,6 +198,7 @@ class BaseWorkflow(ABC, _PropagationMixin):
             if claim.status != ClaimStatus.CLAIMED:
                 return self.__short_circuit(state, claim, message_log, correlation_id, config)
             owned = True
+            self.__drop_given_outcome(state)
         try:
             workflow = self._build_workflow(
                 config, correlation_id=correlation_id, io_config=io_config,
@@ -302,7 +316,7 @@ class BaseWorkflow(ABC, _PropagationMixin):
             state.update(status='REJECTED', message_log=[], failed_keys=[])
             return state
         if checkpoint.get('step') is None:          # paused by a v1.1 workflow: run it again, approved
-            return self.execute(state, config, ctx=ctx, **kwargs)
+            return self.__run(state, config, dict(kwargs, ctx=ctx))
         return self.__execute_steps(state, config, kwargs, ctx=ctx, start_at=checkpoint['step'],
                                     fingerprint=checkpoint.get('fingerprint'))
 
@@ -412,7 +426,8 @@ class BaseWorkflow(ABC, _PropagationMixin):
             state['idempotency_key'] = client_key
         store = config.get('idempotency_store')
         store = store if isinstance(store, BaseIdempotencyStore) else None
-        run = {'ctx': ctx, 'decided': False, 'owned': False, 'short': None, 'fingerprint': fingerprint}
+        run = {'ctx': ctx, 'decided': False, 'owned': False, 'short': None, 'fingerprint': fingerprint,
+               'resumed': bool(start_at), 'committed': False}
         legacy = dict(correlation_id=correlation_id, io_config=io_config, tenant_id=tenant_id,
                       message_log=message_log, **kwargs)
         dehydrated, last_error, interrupted = False, None, False
@@ -439,6 +454,8 @@ class BaseWorkflow(ABC, _PropagationMixin):
                 started = time.time()
                 state.pop('evaluation', None)
                 state.pop('eval_outcome', None)
+                state.pop('failure', None)
+                failed_before = len(failed_keys)
                 try:
                     state = self.__run_agent(agent, state, config, run['ctx'], io_config,
                                              message_log, failed_keys, kwargs)
@@ -449,7 +466,12 @@ class BaseWorkflow(ABC, _PropagationMixin):
                     records.append({'step': step.name, 'agent': type(agent).__name__, 'status': 'PAUSED'})
                     self.__checkpoint(_snapshot(state), state, run['ctx'], step.name, d, config, run['fingerprint'])
                     raise
-                status = ('REFUSED' if state.get('refusal') else
+                if run['owned']:            # a later step may report another outcome: the commit still counts
+                    run['committed'] |= self._physical_outcome(state, config) == PhysicalOutcome.COMMITTED
+                # BaseAgent.run() records why it failed; an agent-like object only appends to failed_keys
+                failed = state.get('failure') or (
+                    not isinstance(agent, BaseAgent) and len(failed_keys) > failed_before)
+                status = ('REFUSED' if state.get('refusal') else 'FAILED' if failed else
                           'FALLBACK' if state.get('evaluation') == 'FALLBACK' else 'DONE')
                 stopped = status != 'DONE' or bool(step.stop_if and step.stop_if(state))
                 records.append({'step': step.name, 'agent': type(agent).__name__, 'status': status,
@@ -483,7 +505,7 @@ class BaseWorkflow(ABC, _PropagationMixin):
                 self._flush_logs(message_log, config)
             if run['owned'] and not interrupted:
                 self.__settle_claim(store, run['ctx'].idempotency_key, tenant_id, correlation_id, state,
-                                    failed_keys, dehydrated, last_error, config)
+                                    failed_keys, dehydrated, last_error, config, committed=run['committed'])
             if failed_keys:
                 self._send_to_dlq(failed_keys, config)
             state['message_log'] = message_log
@@ -515,8 +537,20 @@ class BaseWorkflow(ABC, _PropagationMixin):
                             ttl_seconds=int(ctx.setting('idempotency_ttl_seconds')))
         if claim.status == ClaimStatus.CLAIMED:
             run['owned'] = True
+            if run['resumed']:              # the checkpoint's state is this workflow's own
+                run['committed'] = self._physical_outcome(state, config) == PhysicalOutcome.COMMITTED
+            else:
+                self.__drop_given_outcome(state)
         else:
             run['short'] = claim
+
+    @staticmethod
+    def __drop_given_outcome(state):
+        """An outcome that came with the request (or from an earlier run on the same dict) is not
+        evidence that this claim's effect happened."""
+        state.pop('outcome', None)
+        if isinstance(state.get('response'), dict) and 'outcome' in state['response']:
+            state['response'] = {k: v for k, v in state['response'].items() if k != 'outcome'}
 
     @staticmethod
     def __apply_short_circuit(state, claim, messages):
@@ -561,13 +595,17 @@ class BaseWorkflow(ABC, _PropagationMixin):
         state['message_log'], state['failed_keys'] = message_log, []
         return state
 
-    def __settle_claim(self, store, key, tenant_id, owner, state, failed_keys, dehydrated, error, config):
+    def __settle_claim(self, store, key, tenant_id, owner, state, failed_keys, dehydrated, error, config,
+                       committed=False):
         kw = dict(config=config, tenant_id=tenant_id, owner=owner)
         outcome = self._physical_outcome(state, config)
         if dehydrated:
             store.fail(key, retryable=True, **kw)            # paused, not failed: claimable again on resume
         elif outcome == PhysicalOutcome.UNKNOWN:
             store.fail(key, retryable=False, outcome=PhysicalOutcome.UNKNOWN, **kw)   # parked for reconciliation
+        elif committed or outcome == PhysicalOutcome.COMMITTED:
+            # the effect happened: a failure elsewhere in the run never releases the key for a repeat
+            store.complete(key, self._replayable_result(state, config), **kw)
         elif failed_keys:
             # v1.9.0 (E2A O-3, family X-9): an agent records why it failed (state['failure']); a
             # refusal that is not retryable, or a deterministic error, settles final
