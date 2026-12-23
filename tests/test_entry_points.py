@@ -158,7 +158,45 @@ def test_serve_async_gives_the_same_answer_as_serve_inside_a_running_loop():
         return await Server().serve_async(dict(CALL), {}, tenant_id="t1")
 
     assert asyncio.run(host()) == blocking
+    assert blocking["result"]["isError"] is False
     assert "'echo': 7" in blocking["result"]["content"][0]["text"]
+
+
+def test_mcp_reports_a_failed_tool_result_and_preserves_the_response():
+    class FailedTool(EchoTool):
+        async def _send_request(self, endpoint, body, **kw):
+            return {"physical_success": False, "status": 500}
+
+    server = BaseMCPServer()
+    server.wrap_api_as_tool(FailedTool(), "echo", "echo x", {"type": "object"})
+    reply = server.serve(CALL, tenant_id="t1")
+    assert reply["id"] == CALL["id"]
+    assert reply["result"]["isError"] is True
+    assert "'status': 500" in reply["result"]["content"][0]["text"]
+
+
+def test_mcp_does_not_report_a_blocked_call_as_success():
+    reply = Server().serve(CALL, tenant_id="t1", idempotency_key="k", failed_keys=["k"])
+    assert reply["result"]["isError"] is True
+    assert "commit_gate" in reply["result"]["content"][0]["text"]
+
+
+@pytest.mark.parametrize("material", [False, True])
+def test_mcp_returns_a_tool_error_when_the_transport_raises(material):
+    class BrokenTool(EchoTool):
+        async def _send_request(self, endpoint, body, **kw):
+            raise ConnectionError("private transport details")
+
+    tool = BrokenTool()
+    tool.material = material
+    server = BaseMCPServer()
+    server.wrap_api_as_tool(tool, "echo", "echo x", {"type": "object"})
+    reply = asyncio.run(server.serve_async(CALL, tenant_id="t1"))
+    assert reply["id"] == CALL["id"]
+    assert reply["result"]["isError"] is True
+    text = reply["result"]["content"][0]["text"]
+    assert "private transport details" not in text
+    assert ("UNKNOWN" in text) is material
 
 
 def test_the_endpoint_is_a_protected_hook_and_the_public_alias_is_gone():

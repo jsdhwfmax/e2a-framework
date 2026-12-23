@@ -267,10 +267,19 @@ class BaseMCPServer(ABC, _PropagationMixin):
         if not entry:
             return {'content': [{'type': 'text',
                     'text': f'Unknown tool: {tool_name}'}], 'isError': True}
-        result = await entry['handler'].execute(
-            arguments, config, tenant_id=tenant_id, **kwargs)
+        handler = entry['handler']
+        try:
+            result = await handler.execute(arguments, config, tenant_id=tenant_id, **kwargs)
+        except Exception:
+            # Keep transport details out of the reply. A write may already have committed.
+            result = {'physical_success': False, 'error': 'Tool execution failed'}
+            if getattr(handler, 'material', False):
+                result.update(status='UNKNOWN', outcome=PhysicalOutcome.UNKNOWN,
+                              error='Unknown outcome; reconcile before retrying')
+        # A blocked call can lack physical_success. Only explicit confirmation counts.
+        succeeded = isinstance(result, dict) and result.get('physical_success') is True
         return {'content': [{'type': 'text', 'text': str(result)}],
-                'isError': False}
+                'isError': not succeeded}
  
     # PRIVATE — framework-owned JSON-RPC envelope handling
     def __dispatch_jsonrpc(self, request, config=None, **kwargs):
