@@ -945,7 +945,7 @@ Every refusal is a `GovernanceRefusal` with `code`, `stage`, `reason` and `retry
 |---|---|---|---|
 | `BaseOutboxSweeper.sweep` | entry | `(config=None, correlation_id=None, **kw) → dict` | Acquire lease `outbox_sweeper` (else `SKIPPED_LOCKED`); renew every `lease_renew_interval_seconds` (lost → `LEASE_LOST`, stop); publish each pending record with the fencing token; `SWEPT` with counts; release in `finally`. |
 | `_fetch_pending_records` / `_publish_pending_record` | hook | `(config, **kw)` / `(record, config, fencing_token, **kw) → bool` | Read stuck outbox rows; publish (pass the fencing token to any store write). |
-| `BaseReconciliationService.reconcile` | entry | `(config=None, correlation_id=None, **kw) → dict` | Lease `reconciliation_service`; for each DLQ entry: `claim(recover=True)`; `_confirm_physical_outcome()`: `COMMITTED` → complete, `UNKNOWN` → stay parked, else replay once and complete (or `fail(retryable=True)`). |
+| `BaseReconciliationService.reconcile` | entry | `(config=None, correlation_id=None, **kw) → dict` | Lease `reconciliation_service`; for each DLQ entry: with a store and no key or tenant → stay parked (it cannot be claimed); `claim(recover=True)`; `_confirm_physical_outcome()`: `COMMITTED` → complete, `UNKNOWN` → stay parked, else replay once and complete (or `fail(retryable=True)`). |
 | `_confirm_physical_outcome` | default | `(entry, config, **kw) → PhysicalOutcome` | Default `UNKNOWN` — safe never-replay default. |
 | `_fetch_dlq_entries` / `_replay_dlq_entry` | hook | — | Replay through the same claim and governance path as live traffic. |
 
@@ -982,7 +982,7 @@ Every refusal is a `GovernanceRefusal` with `code`, `stage`, `reason` and `retry
 |---|---|
 | `MultiAgentOrchestratorWorkflow` | `BaseWorkflow` subclass. `agent_registry`: `RAG_GROUNDED` → `RAGAgent`, `MCP_TOOL_CALL` → `MCPToolAgent`, `API_TOOL_CALL` → `APIToolAgent`, `LLM_ONLY` → `GenericLLMOnlyAgent`; unknown intent or score below `min_confidence` (0.85) → `FallbackAgent`. `_build_workflow()` declares a single Route and retains legacy node-name validation. Claims only tool intents above the threshold; key = SHA-256 of tenant and query. |
 | `RAGAgent` | Grounds the prompt with `rag_pipeline.retrieve()`; confidence = `rag_pipeline._evaluate_answer()`; fallback reason `faithfulness_threshold`. |
-| `APIToolAgent` / `MCPToolAgent` | `_apply_policy()` resolves the tool with transport pinned (`http` / `mcp`), runs it on the bridge loop (`_run_tool`, bounded by deadline or `timeout × (retries + 1)`), sets `state['outcome']`; confidence = `physical_success`. |
+| `APIToolAgent` / `MCPToolAgent` | `_act()` resolves the tool with transport pinned (`http` / `mcp`) and sends the call once, with the request's idempotency key, on the bridge loop (`_run_tool`, bounded by deadline or `timeout × (retries + 1)`). Its typed result sets `state['outcome']`; an error while sending is `UNKNOWN`. |
 | `GenericLLMOnlyAgent` | Modality from `audio_uri` / `image_uri` / `document_uri`, else text; audio and documents through `ModalityPreprocessor` (stubs in the reference); image reference passed directly. |
 | `FallbackAgent` | Confidence always 0 → degraded answer with reason `no_intent_match`. |
 | `ModalityPreprocessor` | `transcribe()` and `extract()` with pre-flight duration/page checks; reference raises `NotImplementedError`. |

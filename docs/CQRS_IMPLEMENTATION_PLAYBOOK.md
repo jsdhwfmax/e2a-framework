@@ -718,25 +718,11 @@ from pydantic import BaseModel, ValidationError
 from e2a_base import (resolve_config,   # central config registry (E2A_CONFIG) — shared with the agentic profile
                       Deadline, ClaimStatus, BaseIdempotencyStore, BaseCacheStore,
                       BaseTransactionalStore, ConcurrencyConflict, CommitResult,
-                      PhysicalOutcome, _DETERMINISTIC_ERRORS)   # shared concurrency contracts
+                      PhysicalOutcome, _DETERMINISTIC_ERRORS,   # shared concurrency contracts
+                      DehydrationInterrupt, NFRViolationError)   # v1.20.0: one definition for both profiles
 
 logging.basicConfig(level=logging.INFO)
 
-
-class DehydrationInterrupt(Exception):
-    """Signal exception used to cleanly halt execution and scale compute to
-    zero pending manual approval (e.g. a Command above a policy threshold)."""
-    pass
-
-
-class NFRViolationError(Exception):
-    """Raised when a measured non-functional requirement — the tenant request
-    quota in BaseGovernanceFramework.__enforce_tenant_quota(), or the latency
-    SLO in BaseQueryService.fetch() (a slow command is logged, not raised) — is
-    breached. Falls through the normal exception path like any other
-    failure; there is no token-budget variant on this profile since neither
-    path calls an LLM."""
-    pass
 
 
 # ==================================================

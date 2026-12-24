@@ -517,7 +517,8 @@ class BaseReconciliationService(ABC, _PropagationMixin):
     _confirm_physical_outcome() before any replay, and only then replays
     a NOT_COMMITTED entry. An UNKNOWN outcome stays parked for the next
     run — it is never replayed blindly (that is how a duplicate material
-    effect happens)."""
+    effect happens). With a store, an entry without an idempotency key or
+    a tenant cannot be claimed, so it stays parked too: it needs a person."""
 
     def __init__(self, lock: 'BaseDistributedLock' = None,
                  idempotency_store: 'BaseIdempotencyStore' = None):
@@ -553,7 +554,12 @@ class BaseReconciliationService(ABC, _PropagationMixin):
                     last_renew = time.monotonic()
                 key, tenant = entry.get('idempotency_key'), entry.get('tenant_id')
                 owned = False
-                if store and key:
+                if store and not (key and tenant):
+                    # it cannot be claimed, so a replay could repeat an effect or run for no tenant
+                    unresolved.append(entry.get('id'))
+                    self._settle_dlq_entry(entry, 'UNRESOLVED', config, **kwargs)
+                    continue
+                if store:
                     cr = store.claim(key, config, tenant_id=tenant, owner=correlation_id,
                                      fingerprint=entry.get('fingerprint'), lease_seconds=lease_s, recover=True)
                     if cr.status != ClaimStatus.CLAIMED:
@@ -593,7 +599,7 @@ class BaseReconciliationService(ABC, _PropagationMixin):
     def _settle_dlq_entry(self, entry: Dict[str, Any], outcome: str, config: Dict[str, Any] = None,
                           **kwargs) -> None:
         """Hook (v1.7.0): one entry's decision, so the DLQ can be settled: COMMITTED (confirmed,
-        not replayed), REPLAYED, UNRESOLVED (outcome UNKNOWN), EXHAUSTED (replay failed), or
+        not replayed), REPLAYED, UNRESOLVED (outcome UNKNOWN, or no key or tenant to claim), EXHAUSTED (replay failed), or
         SKIPPED_<claim status> (REPLAY: reconciled before; IN_PROGRESS; FAILED_FINAL; ...).
         Default: nothing (a DLQ that is not a broker settles itself in _replay_dlq_entry)."""
 

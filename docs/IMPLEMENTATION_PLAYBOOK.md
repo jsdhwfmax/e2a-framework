@@ -324,7 +324,7 @@ record_telemetry() replaces the private __flush_logs() helper described in Secti
 
 *governance/ — enforce_governance_gate() is the single public entry point. Promoted from a thin Foundation interface (which had only _apply_policy and _circuit_breaker) to a primary class for the same reason as BaseObservability: it now has a real template method, invoked from inside BaseAgent.run() rather than delegated to from a subclass's own _apply_policy() override.*
 
-BaseAgent.run() branches on config['governance_engine'] immediately before what used to be an unconditional call to _apply_policy(): if a BaseGovernanceFramework instance is configured, run() calls gov_engine.enforce_governance_gate(state, io_config, config, **common, **kwargs) and uses its returned state; otherwise it falls back to the agent subclass's own _apply_policy(), unchanged (Section 2.3). This replaces the composition pattern from the prior revision of this table — a concrete agent's _apply_policy() delegating internally to an injected governance instance — with an explicit either/or branch in the base class itself, so the governance path is enforced by the framework rather than by convention in each agent.
+BaseAgent.run() branches on config['governance_engine'] immediately before what used to be an unconditional call to _apply_policy(): if a BaseGovernanceFramework instance is configured, run() calls gov_engine.enforce_governance_gate(state, io_config, config, **gate_kw, **kwargs), where gate_kw is the propagation fields without io_config (already passed by position), and uses its returned state; otherwise it falls back to the agent subclass's own _apply_policy(), unchanged (Section 2.3). This replaces the composition pattern from the prior revision of this table — a concrete agent's _apply_policy() delegating internally to an injected governance instance — with an explicit either/or branch in the base class itself, so the governance path is enforced by the framework rather than by convention in each agent.
 
 A new DehydrationInterrupt signal exception, raised only by the base-owned __trigger_dehydration() helper below, is how this class pauses a request pending human approval without holding Tier 2 compute open. BaseAgent.run() re-raises it unchanged rather than converting it into a failed_keys entry — a dehydrated request is not a failure. BaseWorkflow.execute() catches it separately from other exceptions, logs a workflow_dehydrated event, and sets state['status'] = 'AWAITING_WEBHOOK', resuming later through the same asynchronous webhook path described in Landing Zone Section 10.1 rather than a held-open connection.
 
@@ -769,6 +769,8 @@ reconciler:  claim(recover=True) -> _confirm_physical_outcome(entry)
 ```
 
 UNKNOWN is never routed to a blind retry and never to a DLQ replay. The default _confirm_physical_outcome() returns UNKNOWN, a safe never-replay default until a subclass binds a confirmation query to its system of record.
+
+An entry without an idempotency key or a tenant cannot be claimed. A reconciler with a store never replays it: it is reported in the 'unresolved' list on every run and stays in the queue. Put an alert on that list and name an owner for it.
 
 ### 2.19.10 Graceful Shutdown
 
@@ -2795,7 +2797,8 @@ class BaseAgent(ABC, _PropagationMixin):
         try:
             messages = self._build_messages(state, config, **common, **kwargs)
             if gov_engine and isinstance(gov_engine, BaseGovernanceFramework):
-                state = gov_engine.enforce_governance_gate(state, io_config, config, **common, **kwargs)
+                gate_kw = {k: v for k, v in common.items() if k != 'io_config'}   # io_config goes by position
+                state = gov_engine.enforce_governance_gate(state, io_config, config, **gate_kw, **kwargs)
             else:
                 self._apply_policy(state, config, **common, **kwargs)
             response = self._infer(messages, config, **common, **kwargs)
@@ -3980,7 +3983,11 @@ class BaseReconciliationService(ABC, _PropagationMixin):
                     last_renew = time.monotonic()
                 key, tenant = entry.get('idempotency_key'), entry.get('tenant_id')
                 owned = False
-                if store and key:
+                if store and not (key and tenant):
+                    # it cannot be claimed, so a replay could repeat an effect or run for no tenant
+                    unresolved.append(entry.get('id'))
+                    continue
+                if store:
                     cr = store.claim(key, config, tenant_id=tenant, owner=correlation_id,
                                      fingerprint=entry.get('fingerprint'), lease_seconds=lease_s, recover=True)
                     if cr.status != ClaimStatus.CLAIMED:
