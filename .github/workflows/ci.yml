@@ -23,6 +23,12 @@ jobs:
         run: pip install ".[test]"
       - name: Test suite (pytest runs every smoke script against the installed package)
         run: python -m pytest -q tests
+      - name: The package version, __version__ and the release tag agree
+        shell: bash
+        run: |
+          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          test "$version" = "$(python -c 'import e2a; print(e2a.__version__)')" || { echo "::error::pyproject.toml says $version, e2a.__version__ differs"; exit 1; }
+          git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null || echo "::warning::v$version has no release tag yet"
       - name: Governed Entry Point rules over the framework and reference code (smoke tests poke internals on purpose)
         shell: bash
         run: python -m e2a.conformance --strict --quiet reference/e2a $(ls reference/*.py | grep -v "smoke_test\|e2a_base.py")

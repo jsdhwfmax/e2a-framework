@@ -2,7 +2,14 @@
 
 All notable changes to the E2A framework documents and reference code.
 
-## Unreleased
+## v1.20.0 • One family version, one call for a first agent
+
+- **`create_governed_agent` (experimental):** builds a read-only agent in one call: your code reads the facts, the model explains them, and a required check decides whether the answer is used. It returns an ordinary `BaseAgent`, so the profile, governance engine, tools and workflow connect as before. It offers no step that changes data and no tool loop. `tests/test_governed_agent.py`.
+- **One pair of error classes:** `e2a_cqrs_base` defined its own `NFRViolationError` and `DehydrationInterrupt`, so `except e2a.NFRViolationError` missed the CQRS ones. Both profiles now share Core's classes. Imports from `e2a_cqrs_base` keep working.
+- **`ai_dlc_pipeline` says what is missing:** it needs `a2c-framework`; without it, the import now names the package to install.
+- **Release check:** CI fails when the version in `pyproject.toml` differs from `e2a.__version__`, and warns when the version has no tag.
+
+This release also carries the fixes below, several of which change behaviour.
 
 - **Security: a request can no longer approve itself (E2A-003). Behaviour change.** `BaseWorkflow.execute()` read `approval_granted` from its input, so a request that contained `approval_granted: true` skipped the approval pause and posted. `execute()` now removes `approval_granted`, `approved_by` and `checkpoint_id` from the request, and logs a warning for the first. Only `resume()`, which checks the decider and a stored checkpoint, can approve. A project that set the field itself must use `resume()`. `BaseAgent.run()` called directly is unchanged, and the CQRS profile has its own approval path (E2A-009).
 - **CQRS governance fix (E2A-004):** `BaseOrchestrator.execute()` passed `io_config` to `enforce_governance_gate()` both by position and by name, so every command and query failed with a `TypeError` when a governance engine was attached. The gate now receives it once. `tests/test_cqrs_governance.py` covers a command, a query and a refusal. The two listings in the CQRS playbook are updated.

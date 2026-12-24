@@ -23,8 +23,16 @@ from typing import Any, Dict, List, Optional, TypedDict
 from e2a_base import (BasePipeline, resolve_config, ClaimStatus, BaseIdempotencyStore,
                       BaseTransactionalStore, Deadline, ConcurrencyConflict, AdmissionTimeout)
 from e2a.core import is_retryable
-from developer_platform_workflow import DeveloperPlatformWorkflow
-from a2c_base import SDLCWorkflow, DevPlatformValidationService
+try:
+    from developer_platform_workflow import DeveloperPlatformWorkflow
+    from a2c_base import SDLCWorkflow, DevPlatformValidationService
+except ModuleNotFoundError as _missing:
+    if _missing.name not in ('developer_platform_workflow', 'a2c_base'):
+        raise                       # something inside A2C is missing: show that, not this hint
+    raise ModuleNotFoundError(
+        'ai_dlc_pipeline drives the generators of a2c-framework, which is not installed: '
+        'pip install "a2c-framework @ git+https://github.com/subhamviky/a2c-framework.git@<tag>" '
+        '(see its README for the tag that matches this e2a-framework version)', name=_missing.name) from _missing
 
 # Harness generator types that run P0 and therefore produce a dev_request;
 # Phase B (A2C) needs one.
