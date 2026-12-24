@@ -2,6 +2,10 @@
 
 All notable changes to the E2A framework documents and reference code.
 
+## Unreleased
+
+- **MCP tool errors (E2A-019). Behaviour change.** `BaseMCPServer` now reports `isError: true` when a tool omits `physical_success` or returns anything other than `True` for it. Exceptions are logged on the server. For material tools, a rejection before sending is `NOT_COMMITTED`. If the request may have been sent, the outcome is `UNKNOWN` and needs reconciliation before retrying.
+
 ## v1.20.0 • One family version, one call for a first agent
 
 - **`create_governed_agent` (experimental):** builds a read-only agent in one call: your code reads the facts, the model explains them, and a required check decides whether the answer is used. It returns an ordinary `BaseAgent`, so the profile, governance engine, tools and workflow connect as before. It offers no step that changes data and no tool loop. `tests/test_governed_agent.py`.

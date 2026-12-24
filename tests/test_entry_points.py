@@ -181,11 +181,33 @@ def test_mcp_does_not_report_a_blocked_call_as_success():
     assert "commit_gate" in reply["result"]["content"][0]["text"]
 
 
-@pytest.mark.parametrize("material", [False, True])
-def test_mcp_returns_a_tool_error_when_the_transport_raises(material):
+@pytest.mark.parametrize("mismatch", [False, True])
+def test_mcp_reports_not_committed_when_a_material_tool_rejects_input(mismatch):
+    class Write(RestToolService):
+        material = True
+        sent = False
+
+        async def _send_request(self, endpoint, body, **kw):
+            self.sent = True
+            return {"physical_success": True}
+
+    tool = Write()
+    server = BaseMCPServer()
+    server.wrap_api_as_tool(tool, "echo", "echo x", {"type": "object"})
+    options = {"ctx": RequestContext.begin(tenant_id="other")} if mismatch else {"required_fields": ["y"]}
+    result = server.serve(CALL, tenant_id="t1", **options)["result"]
+    assert not tool.sent
+    assert result["isError"] is True
+    text = result["content"][0]["text"]
+    assert "NOT_COMMITTED" in text
+    assert "reconcile" not in text
+
+
+@pytest.mark.parametrize("material, error", [(False, ConnectionError), (True, ConnectionError), (True, ValueError)])
+def test_mcp_returns_a_tool_error_when_the_transport_raises(material, error, caplog):
     class BrokenTool(EchoTool):
         async def _send_request(self, endpoint, body, **kw):
-            raise ConnectionError("private transport details")
+            raise error("private transport details")
 
     tool = BrokenTool()
     tool.material = material
@@ -197,6 +219,7 @@ def test_mcp_returns_a_tool_error_when_the_transport_raises(material):
     text = reply["result"]["content"][0]["text"]
     assert "private transport details" not in text
     assert ("UNKNOWN" in text) is material
+    assert any(record.exc_info and record.exc_info[0] is error for record in caplog.records)
 
 
 def test_the_endpoint_is_a_protected_hook_and_the_public_alias_is_gone():
